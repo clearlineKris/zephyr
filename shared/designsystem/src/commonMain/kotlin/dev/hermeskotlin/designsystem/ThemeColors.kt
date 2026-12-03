@@ -3,50 +3,63 @@ package dev.hermeskotlin.designsystem
 import androidx.compose.ui.graphics.Color
 
 /**
- * The Herald "modern" palette: graphite surfaces in dark, cool off-white in light. Surfaces step up in
- * lightness (surface → surface 2 → surface 3) instead of casting shadows, and hairlines are translucent.
- * Kept apart from HermesTheme.kt, which loads the fonts, so tests can read the colors without Android resources.
+ * Flat futurism palette: deep space black, cyan/teal accents, geometric surfaces.
+ * No shadows — hierarchy through subtle brightness steps and hairline borders.
+ * Monospace typography throughout.
  */
 internal object Palette {
-    val Bg = Color(0xFF0A0A0C)
-    val Surface = Color(0xFF16161A)
-    val Surface2 = Color(0xFF1C1C22)
-    val Surface3 = Color(0xFF232329)
-    val Well = Color(0xFF121215)
-    val Thumb = Color(0xFF2C2C33)
-    val Sheet = Color(0xFF18181D)
-    val Line = Color.White.copy(alpha = 0.07f)
-    val LineStrong = Color.White.copy(alpha = 0.12f)
-    val Text = Color(0xFFF4F4F6)
-    val Text2 = Color(0xFFD4D4D8)
-    val Text4 = Color(0xFF8A8A94)
-    val Text5 = Color(0xFF6B6B75)
+    // Deep space grounds
+    val Bg = Color(0xFF03060A)
+    val Surface = Color(0xFF0A0F1A)
+    val Surface2 = Color(0xFF0F1624)
+    val Surface3 = Color(0xFF141D2E)
+    val Well = Color(0xFF05080E)
+    val Thumb = Color(0xFF1A2436)
+    val Sheet = Color(0xFF0C121E)
 
-    val LightBg = Color(0xFFF7F7F9)
+    // Hairline borders: cyan-teal at low opacity
+    val Line = Color(0xFF00D4E6).copy(alpha = 0.08f)
+    val LineStrong = Color(0xFF00D4E6).copy(alpha = 0.16f)
+
+    // Text: crisp white with cyan undertone
+    val Text = Color(0xFFE8F8FF)
+    val Text2 = Color(0xFFB8DCE8)
+    val Text4 = Color(0xFF7A9CA8)
+    val Text5 = Color(0xFF5A7482)
+
+    // Light scheme (rarely used, but complete)
+    val LightBg = Color(0xFFF0FAFC)
     val LightSurface = Color(0xFFFFFFFF)
-    val LightSurface2 = Color(0xFFF1F1F5)
-    val LightSurface3 = Color(0xFFE9E9EF)
-    val LightWell = Color(0xFFF3F3F7)
-    val LightLine = Color(0xFF0A0A1E).copy(alpha = 0.08f)
-    val LightLineStrong = Color(0xFF0A0A1E).copy(alpha = 0.14f)
-    val LightText = Color(0xFF0A0A0C)
-    val LightText2 = Color(0xFF27272A)
-    val LightText4 = Color(0xFF6B6B75)
-    val LightText5 = Color(0xFF8E8E98)
+    val LightSurface2 = Color(0xFFE0F0F5)
+    val LightSurface3 = Color(0xFFCCE4EC)
+    val LightWell = Color(0xFFD8EBF0)
+    val LightLine = Color(0xFF006D7A).copy(alpha = 0.12f)
+    val LightLineStrong = Color(0xFF006D7A).copy(alpha = 0.20f)
+    val LightText = Color(0xFF03060A)
+    val LightText2 = Color(0xFF1A2436)
+    val LightText4 = Color(0xFF4A6D78)
+    val LightText5 = Color(0xFF6D8A94)
 
-    // Pure black keeps the graphite steps, each pulled a little toward black.
-    val BlackSurface = Color(0xFF111114)
-    val BlackSurface2 = Color(0xFF17171C)
-    val BlackSurface3 = Color(0xFF1E1E24)
-    val BlackWell = Color(0xFF0C0C0E)
-    val BlackSheet = Color(0xFF141418)
+    // Pure black variant
+    val BlackSurface = Color(0xFF05080C)
+    val BlackSurface2 = Color(0xFF0A0F14)
+    val BlackSurface3 = Color(0xFF0E141C)
+    val BlackWell = Color(0xFF020407)
+    val BlackSheet = Color(0xFF060A0E)
 
-    val Danger = Color(0xFFF85149)
-    val Success = Color(0xFF3FB950)
-    val Warning = Color(0xFFF5A524)
-    val LightDanger = Color(0xFFCF222E)
-    val LightSuccess = Color(0xFF1A7F37)
-    val LightWarning = Color(0xFFB76E00)
+    // Semantic colors: cyan-teal family
+    val Danger = Color(0xFFFF4466)
+    val Success = Color(0xFF00E676)
+    val Warning = Color(0xFFFFAA00)
+    val LightDanger = Color(0xFFCC0022)
+    val LightSuccess = Color(0xFF00A850)
+    val LightWarning = Color(0xFFCC7700)
+
+    // Cyan-teal accent family
+    val Cyan = Color(0xFF00D4E6)
+    val CyanDim = Color(0xFF00A8B8)
+    val Teal = Color(0xFF00E6B8)
+    val TealDim = Color(0xFF00B894)
 }
 
 internal fun lightColors(accentColors: AccentColors) = mapOf(
@@ -82,7 +95,7 @@ internal fun lightColors(accentColors: AccentColors) = mapOf(
     warningSoft to Palette.LightWarning.copy(alpha = 0.10f),
 )
 
-/** Pure black: the dark roles on a true black ground, with each graphite step pulled toward black. */
+/** Pure black: the dark roles on a true black ground, with each step pulled toward black. */
 internal fun pureBlackColors(accentColors: AccentColors) = darkColors(
     accentColors, Color.Black, Palette.BlackSurface, Palette.BlackSurface2, Palette.BlackSurface3, Palette.BlackWell, Palette.BlackSheet,
 )
@@ -125,7 +138,7 @@ internal fun darkColors(
     danger to Palette.Danger,
     success to Palette.Success,
     warning to Palette.Warning,
-    dangerSoft to Palette.Danger.copy(alpha = 0.14f),
-    successSoft to Palette.Success.copy(alpha = 0.13f),
-    warningSoft to Palette.Warning.copy(alpha = 0.13f),
+    dangerSoft to Palette.Danger.copy(alpha = 0.12f),
+    successSoft to Palette.Success.copy(alpha = 0.12f),
+    warningSoft to Palette.Warning.copy(alpha = 0.12f),
 )

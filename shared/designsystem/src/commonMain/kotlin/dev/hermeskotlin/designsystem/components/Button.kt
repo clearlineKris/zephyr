@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +47,8 @@ import dev.hermeskotlin.designsystem.label
 import dev.hermeskotlin.designsystem.onAccent
 import dev.hermeskotlin.designsystem.onInverse
 import dev.hermeskotlin.designsystem.LocalDesktopLayout
+import dev.hermeskotlin.designsystem.radii
+import dev.hermeskotlin.designsystem.radiusSmall
 import dev.hermeskotlin.designsystem.strokeStrong
 import dev.hermeskotlin.designsystem.surface3
 import dev.hermeskotlin.designsystem.text as textColor
@@ -58,14 +62,14 @@ enum class ButtonVariant { Primary, Secondary, Outline, Ghost, Danger, Inverse }
 
 /** [desktopHeight] is the height under a mouse, where a button needn't be a thumb's size. */
 enum class ButtonSize(val height: Dp, val horizontalPadding: Dp, val iconSize: Dp, val fontSize: TextUnit, val desktopHeight: Dp) {
-    Small(36.dp, 14.dp, 15.dp, 13.sp, 30.dp),
-    Medium(44.dp, 18.dp, 16.dp, 14.sp, 36.dp),
-    Large(52.dp, 22.dp, 16.dp, 15.sp, 42.dp),
+    Small(32.dp, 12.dp, 14.dp, 12.sp, 28.dp),
+    Medium(40.dp, 16.dp, 15.dp, 13.sp, 34.dp),
+    Large(48.dp, 20.dp, 16.dp, 14.sp, 40.dp),
 }
 
 /**
- * The one button: always a pill. Style comes from [variant] and [size]; call sites don't restyle it.
- * A large primary button, the screen's main action, glows in the accent under it.
+ * The one button: flat, geometric, sharp corners. Style comes from [variant] and [size]; call sites don't restyle it.
+ * A large primary button has a subtle cyan glow.
  */
 @Composable
 fun Button(
@@ -82,7 +86,7 @@ fun Button(
     /** Spoken label when it needs to differ from what the button shows. */
     accessibleLabel: String? = null,
 ) {
-    val shape = CircleShape
+    val shape = RoundedCornerShape(Theme[radii][radiusSmall])
     val (container, content) = when (variant) {
         ButtonVariant.Primary -> Theme[colors][accent] to Theme[colors][onAccent]
         ButtonVariant.Secondary -> Theme[colors][surface3] to Theme[colors][textColor]
@@ -97,7 +101,14 @@ fun Button(
         Modifier
     }
     val glow = if (variant == ButtonVariant.Primary && size == ButtonSize.Large && enabled) {
-        Modifier.glow(shape, Shadow(radius = 18.dp, color = container.copy(alpha = 0.35f), offset = DpOffset(0.dp, 6.dp)))
+        Modifier.background(
+            Brush.radialGradient(
+                listOf(Theme[colors][accent].copy(alpha = 0.15f), Color.Transparent),
+                center = Offset(0.5f, 1.2f),
+                radius = 0.8f
+            ),
+            shape
+        )
     } else {
         Modifier
     }
@@ -110,13 +121,11 @@ fun Button(
             .then(if (accessibleLabel == null) Modifier else Modifier.semantics { contentDescription = accessibleLabel })
             .handCursor(enabled && !loading)
             .defaultMinSize(minHeight = if (LocalDesktopLayout.current) size.desktopHeight else size.height)
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(if (enabled) 1f else 0.4f)
             .then(glow)
             .then(outline)
-            // Clipped after the glow, so the glow spreads past the pill and the press stays inside it.
             .clip(shape)
             .background(container, shape),
-        // On a filled pill the keyboard's focus ring is in the text color: the accent would vanish on the accent.
         indication = rememberHoverIndication(content, ring = if (main) content else Theme[colors][accent], shape = shape),
         contentPadding = PaddingValues(horizontal = size.horizontalPadding),
     ) {
@@ -135,7 +144,6 @@ fun Button(
                         fontSize = size.fontSize,
                         fontWeight = if (main) FontWeight.SemiBold else FontWeight.Medium,
                     ),
-                    // Large text wraps to a second line inside the pill rather than running out of it.
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,

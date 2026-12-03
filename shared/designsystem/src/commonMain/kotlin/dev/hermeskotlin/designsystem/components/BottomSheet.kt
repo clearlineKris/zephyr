@@ -88,6 +88,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import dev.hermeskotlin.designsystem.radii
 import dev.hermeskotlin.designsystem.radiusLarge
+import dev.hermeskotlin.designsystem.radiusMedium
+import dev.hermeskotlin.designsystem.radiusSmall
+import dev.hermeskotlin.designsystem.radiusHairline
 import dev.hermeskotlin.designsystem.stroke
 import dev.hermeskotlin.designsystem.strokeStrong
 import dev.hermeskotlin.designsystem.surfaceElevated
@@ -209,15 +212,15 @@ private fun DialogScope.SheetPanel(
     dismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(Theme[radii][radiusLarge])
+    val shape = RoundedCornerShape(Theme[radii][radiusMedium])
     DialogPanel(
-        enter = fadeIn() + scaleIn(initialScale = 0.96f),
-        exit = fadeOut() + scaleOut(targetScale = 0.96f),
+        enter = fadeIn() + scaleIn(initialScale = 0.98f),
+        exit = fadeOut() + scaleOut(targetScale = 0.98f),
         modifier = Modifier
             .widthIn(max = DESKTOP_SHEET_WIDTH)
             .fillMaxWidth()
-            // A popover floats over an undimmed window, so a shadow lifts it off what's under it, as a menu's does.
-            .then(if (popover) Modifier.shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.20f)) else Modifier)
+            // A popover floats over an undimmed window, so a subtle border lifts it.
+            .then(if (popover) Modifier.border(1.dp, Theme[colors][strokeStrong], shape) else Modifier)
             .background(Theme[colors][surfaceElevated], shape)
             .border(1.dp, Theme[colors][stroke], shape)
             .onFocusChanged { onFocusInside(it.hasFocus) }
@@ -229,7 +232,7 @@ private fun DialogScope.SheetPanel(
                 escape
             },
     ) {
-        Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), content = content)
     }
 }
 
@@ -270,7 +273,7 @@ private fun PhoneSheet(visible: Boolean, onDismiss: () -> Unit, content: @Compos
             if (rules.onPosition(idle = idle, hidden = hidden, visible = stillVisible)) dismiss()
         }
     }
-    val shape = RoundedCornerShape(topStart = Theme[radii][radiusLarge], topEnd = Theme[radii][radiusLarge])
+    val shape = RoundedCornerShape(topStart = Theme[radii][radiusMedium], topEnd = Theme[radii][radiusMedium])
 
     UnstyledModalBottomSheet(
         state = state,
@@ -278,7 +281,7 @@ private fun PhoneSheet(visible: Boolean, onDismiss: () -> Unit, content: @Compos
         // from the sheet's state rebuilt it mid-drag and every drag-down was cancelled. confirmDetentChange above
         // holds back early taps instead.
         properties = ModalBottomSheetProperties(dismissOnClickOutside = true, offsetForIme = false),
-        overlay = { Scrim(scrimColor = Color.Black.copy(alpha = 0.45f), enter = fadeIn(), exit = fadeOut()) },
+        overlay = { Scrim(scrimColor = Color.Black.copy(alpha = 0.4f), enter = fadeIn(), exit = fadeOut()) },
     ) {
         // Measure the keyboard space with the sheet, so its bottom anchor follows IME animation instead of
         // subtracting a changing inset from an independently animated sheet offset.
@@ -291,10 +294,12 @@ private fun PhoneSheet(visible: Boolean, onDismiss: () -> Unit, content: @Compos
                     .background(Theme[colors][surfaceElevated], shape)
                     .border(1.dp, Theme[colors][stroke], shape),
             ) {
-                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                         DragIndication(
-                            Modifier.size(36.dp, 4.dp).background(Theme[colors][strokeStrong], CircleShape),
+                            Modifier
+                                .size(32.dp, 3.dp)
+                                .background(Theme[colors][strokeStrong], RoundedCornerShape(Theme[radii][radiusHairline])),
                         )
                     }
                     content()
@@ -312,12 +317,12 @@ fun SheetHeader(title: String, subtitle: String? = null) {
     val desktop = LocalDesktopLayout.current
     val heading = Theme[typography][titleStyle]
     Column(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = if (desktop) 2.dp else 4.dp, bottom = if (desktop) 8.dp else 10.dp),
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (desktop) 2.dp else 3.dp, bottom = if (desktop) 6.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             title,
-            style = if (desktop) heading.copy(fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold) else heading,
+            style = if (desktop) heading.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold) else heading,
             color = Theme[colors][textColor],
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -326,7 +331,7 @@ fun SheetHeader(title: String, subtitle: String? = null) {
         if (subtitle != null) {
             Text(
                 subtitle,
-                style = Theme[typography][bodySmall].copy(fontSize = 13.sp),
+                style = Theme[typography][bodySmall].copy(fontSize = 12.sp),
                 color = Theme[colors][textTertiary],
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -350,26 +355,26 @@ fun SheetAction(
     val tint = if (destructive) Theme[colors][danger] else Theme[colors][textColor]
     UnstyledButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        indication = rememberHoverIndication(tint),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        indication = rememberHoverIndication(tint, RoundedCornerShape(Theme[radii][radiusSmall])),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
-                    .size(34.dp)
-                    .background(if (destructive) Theme[colors][dangerSoft] else Theme[colors][surface2], RoundedCornerShape(10.dp)),
+                    .size(30.dp)
+                    .background(if (destructive) Theme[colors][dangerSoft] else Theme[colors][surface2], RoundedCornerShape(Theme[radii][radiusSmall])),
                 contentAlignment = Alignment.Center,
             ) {
                 UnstyledIcon(
                     icon,
                     contentDescription = null,
                     tint = if (destructive) tint else Theme[colors][textSecondary],
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
             Text(text, style = Theme[typography][body].copy(fontWeight = FontWeight.Medium), color = tint)
@@ -380,7 +385,7 @@ fun SheetAction(
 /** A [SheetHeader] in a desktop menu: the title in small bold type, the line under it quieter, a rule below. */
 @Composable
 private fun MenuHeader(title: String, subtitle: String?) {
-    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 4.dp)) {
         Text(
             title,
             style = Theme[typography][bodySmall].copy(fontWeight = FontWeight.SemiBold),
@@ -390,7 +395,7 @@ private fun MenuHeader(title: String, subtitle: String?) {
             modifier = Modifier.semantics { heading() },
         )
         if (subtitle != null) {
-            Text(subtitle, style = Theme[typography][bodySmall].copy(fontSize = 12.sp), color = Theme[colors][textTertiary], maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = Theme[typography][bodySmall].copy(fontSize = 10.5.sp), color = Theme[colors][textTertiary], maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     MenuSeparator()
@@ -423,9 +428,9 @@ fun MenuRow(
         enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .heightIn(min = 32.dp)
+            .padding(horizontal = 2.dp)
+            .clip(RoundedCornerShape(Theme[radii][radiusSmall]))
+            .heightIn(min = 30.dp)
             .focusRequester(focus)
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
@@ -435,17 +440,17 @@ fun MenuRow(
                     }
                 }
             },
-        indication = rememberHoverIndication(tint),
+        indication = rememberHoverIndication(tint, RoundedCornerShape(Theme[radii][radiusSmall])),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val iconTint = if (destructive || !enabled) tint else Theme[colors][textSecondary]
-            if (icon != null) UnstyledIcon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
-            else Spacer(Modifier.size(16.dp))
+            if (icon != null) UnstyledIcon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(15.dp))
+            else Spacer(Modifier.size(15.dp))
             Text(
                 text,
                 style = Theme[typography][bodySmall],
@@ -455,7 +460,7 @@ fun MenuRow(
                 modifier = if (keys != null) Modifier.weight(1f, fill = false) else Modifier,
             )
             if (keys != null) {
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(keys, style = Theme[typography][caption], color = Theme[colors][textTertiary], maxLines = 1)
             }
         }
@@ -465,5 +470,5 @@ fun MenuRow(
 /** A rule between groups of [MenuRow]s. */
 @Composable
 fun MenuSeparator() {
-    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Theme[colors][stroke]))
+    Box(Modifier.fillMaxWidth().padding(vertical = 3.dp).height(1.dp).background(Theme[colors][stroke]))
 }

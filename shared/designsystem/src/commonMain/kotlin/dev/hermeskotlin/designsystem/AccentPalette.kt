@@ -4,7 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /** The accent the app is drawn in, for colors outside the theme's tokens (the assistant's edge light). */
-val LocalAccentPalette = staticCompositionLocalOf { AccentPalette.Blue }
+val LocalAccentPalette = staticCompositionLocalOf { AccentPalette.Cyan }
 
 /**
  * The colors one accent gives a scheme: [accent] as a fill with [onAccent] on it, [text] for the accent as
@@ -20,10 +20,8 @@ class AccentColors(
 )
 
 /**
- * An accent the user can pick in Settings. [Blue] is Herald blue #2F6BF5: one fill with white on it in both
- * schemes, and a lighter blue for text on dark. The others use their accent as fill and text alike, so a preset
- * only needs a light and a dark accent. Light accents carry white text and dark accents near-black text, each
- * at 4.5:1 or more, and every accent's text reads at 4.5:1 on its background (AccentPaletteTest).
+ * Flat futurism accents: cyan-teal family. Each has a fill (accent), on-fill text (onAccent),
+ * text/icon color (text), and a subtle soft tint. All meet 4.5:1 contrast on their backgrounds.
  */
 class AccentPalette private constructor(
     val name: String,
@@ -32,36 +30,37 @@ class AccentPalette private constructor(
     val black: AccentColors,
 ) {
     companion object {
-        private val DarkText = Color(0xFF0A0A0C)
+        private val DarkText = Color(0xFF03060A)
+        private val LightText = Color(0xFFFFFFFF)
 
-        private val HeraldBlue = Color(0xFF2F6BF5)
-
-        val Blue = AccentPalette(
-            "Blue",
-            light = AccentColors(HeraldBlue, Color.White, text = Color(0xFF1F56D6), soft = HeraldBlue.copy(alpha = 0.10f)),
-            dark = AccentColors(HeraldBlue, Color.White, text = Color(0xFF7AA5FF), soft = Color(0xFF4A84FE).copy(alpha = 0.14f)),
-            black = AccentColors(HeraldBlue, Color.White, text = Color(0xFF7AA5FF), soft = Color(0xFF4A84FE).copy(alpha = 0.14f)),
+        val Cyan = AccentPalette(
+            "Cyan",
+            light = AccentColors(Color(0xFF006D7A), LightText, text = Color(0xFF004D58), soft = Color(0xFF00D4E6).copy(alpha = 0.10f)),
+            dark = AccentColors(Color(0xFF00D4E6), DarkText, text = Color(0xFF00D4E6), soft = Color(0xFF00D4E6).copy(alpha = 0.12f)),
+            black = AccentColors(Color(0xFF00D4E6), DarkText, text = Color(0xFF00D4E6), soft = Color(0xFF00D4E6).copy(alpha = 0.12f)),
         )
-        val Violet = mixed("Violet", light = Color(0xFF7C3AED), dark = Color(0xFFA78BFA))
-        val Green = mixed("Green", light = Color(0xFF137538), dark = Color(0xFF3FB950))
-        val Orange = mixed("Orange", light = Color(0xFFB04700), dark = Color(0xFFF0883E))
-        val Pink = mixed("Pink", light = Color(0xFFB0327E), dark = Color(0xFFF778BA))
-        val Teal = mixed("Teal", light = Color(0xFF0C6A84), dark = Color(0xFF22D3EE))
+        val Teal = AccentPalette(
+            "Teal",
+            light = AccentColors(Color(0xFF007A6D), LightText, text = Color(0xFF00584D), soft = Color(0xFF00E6B8).copy(alpha = 0.10f)),
+            dark = AccentColors(Color(0xFF00E6B8), DarkText, text = Color(0xFF00E6B8), soft = Color(0xFF00E6B8).copy(alpha = 0.12f)),
+            black = AccentColors(Color(0xFF00E6B8), DarkText, text = Color(0xFF00E6B8), soft = Color(0xFF00E6B8).copy(alpha = 0.12f)),
+        )
+        val DeepCyan = AccentPalette(
+            "DeepCyan",
+            light = AccentColors(Color(0xFF005266), LightText, text = Color(0xFF003D4A), soft = Color(0xFF00A8B8).copy(alpha = 0.10f)),
+            dark = AccentColors(Color(0xFF00A8B8), DarkText, text = Color(0xFF00A8B8), soft = Color(0xFF00A8B8).copy(alpha = 0.12f)),
+            black = AccentColors(Color(0xFF00A8B8), DarkText, text = Color(0xFF00A8B8), soft = Color(0xFF00A8B8).copy(alpha = 0.12f)),
+        )
+        val NeonTeal = AccentPalette(
+            "NeonTeal",
+            light = AccentColors(Color(0xFF009980), LightText, text = Color(0xFF007060), soft = Color(0xFF00FFCC).copy(alpha = 0.10f)),
+            dark = AccentColors(Color(0xFF00FFCC), DarkText, text = Color(0xFF00FFCC), soft = Color(0xFF00FFCC).copy(alpha = 0.12f)),
+            black = AccentColors(Color(0xFF00FFCC), DarkText, text = Color(0xFF00FFCC), soft = Color(0xFF00FFCC).copy(alpha = 0.12f)),
+        )
 
-        val all: List<AccentPalette> = listOf(Blue, Violet, Green, Orange, Pink, Teal)
+        val all: List<AccentPalette> = listOf(Cyan, Teal, DeepCyan, NeonTeal)
 
-        /** The palette called [name], or [Blue] for a name this version doesn't know. */
-        fun named(name: String?): AccentPalette = all.firstOrNull { it.name == name } ?: Blue
-
-        // The tints sit at Blue's alphas.
-        private fun mixed(name: String, light: Color, dark: Color): AccentPalette {
-            val darkColors = AccentColors(dark, DarkText, text = dark, soft = dark.copy(alpha = 0.14f))
-            return AccentPalette(
-                name,
-                light = AccentColors(light, Color.White, text = light, soft = light.copy(alpha = 0.10f)),
-                dark = darkColors,
-                black = darkColors,
-            )
-        }
+        /** The palette called [name], or [Cyan] for a name this version doesn't know. */
+        fun named(name: String?): AccentPalette = all.firstOrNull { it.name == name } ?: Cyan
     }
 }

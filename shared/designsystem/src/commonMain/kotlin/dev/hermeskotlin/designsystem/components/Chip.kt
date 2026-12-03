@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,6 +39,8 @@ import dev.hermeskotlin.designsystem.colors
 import dev.hermeskotlin.designsystem.inverse
 import dev.hermeskotlin.designsystem.label
 import dev.hermeskotlin.designsystem.onInverse
+import dev.hermeskotlin.designsystem.radii
+import dev.hermeskotlin.designsystem.radiusSmall
 import dev.hermeskotlin.designsystem.stroke
 import dev.hermeskotlin.designsystem.surface2
 import dev.hermeskotlin.designsystem.textSecondary
@@ -46,7 +48,7 @@ import dev.hermeskotlin.designsystem.textTertiary
 import dev.hermeskotlin.designsystem.typography
 
 /**
- * A filter toggle: a ringed pill, filled with the inverse colour when selected. [count] follows the label
+ * A filter toggle: a flat ringed pill, filled with the inverse colour when selected. [count] follows the label
  * in mono, in [countColor] (e.g. warning for what needs the user) while unselected.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -62,14 +64,14 @@ fun Chip(
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
 ) {
-    val shape = CircleShape
+    val shape = RoundedCornerShape(Theme[radii][radiusSmall])
     val content = if (selected) Theme[colors][onInverse] else Theme[colors][textSecondary]
     val interaction = remember { MutableInteractionSource() }
     val desktop = LocalDesktopLayout.current
-    // A 32dp pill drawn inside a full-height touch target; on the desktop a 28dp one, rows of them packed closer.
+    // A 28dp flat pill drawn inside a full-height touch target; on the desktop a 26dp one, rows of them packed closer.
     Box(
         modifier
-            .heightIn(min = if (desktop) 32.dp else MinTouchTarget)
+            .heightIn(min = if (desktop) 28.dp else MinTouchTarget)
             .handCursor()
             // A mouse has no long press to speak of: the right button opens the chip's options on the desktop.
             .then(
@@ -106,12 +108,12 @@ fun Chip(
     ) {
         Row(
             Modifier
-                .heightIn(min = if (desktop) 28.dp else 32.dp)
+                .heightIn(min = if (desktop) 24.dp else 28.dp)
                 .clip(shape)
                 .border(1.dp, if (selected) Color.Transparent else Theme[colors][stroke], shape)
                 .background(Theme[colors][if (selected) inverse else surface2], shape)
                 .indication(interaction, rememberHoverIndication(content, shape))
-                .padding(horizontal = if (desktop) 11.dp else 12.dp, vertical = if (desktop) 3.dp else 4.dp),
+                .padding(horizontal = if (desktop) 10.dp else 11.dp, vertical = if (desktop) 2.dp else 3.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -124,7 +126,7 @@ fun Chip(
             if (count != null) {
                 Text(
                     count.toString(),
-                    style = Theme[typography][code].copy(fontSize = 12.sp),
+                    style = Theme[typography][code].copy(fontSize = 11.sp),
                     color = if (selected) content else countColor,
                     singleLine = true,
                 )

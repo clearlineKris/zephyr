@@ -102,6 +102,9 @@ val radiusXLarge = ThemeToken<Dp>("radius_x_large")
 /** Pills: buttons, chips, toggles. */
 val radiusFull = ThemeToken<Dp>("radius_full")
 
+/** Flat futurism: hairline borders only. */
+val radiusHairline = ThemeToken<Dp>("radius_hairline")
+
 val typography = ThemeProperty<TextStyle>("typography")
 val display = ThemeToken<TextStyle>("display")
 val title = ThemeToken<TextStyle>("title")

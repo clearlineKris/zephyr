@@ -36,49 +36,55 @@ private fun buildHermesTheme(palette: AccentPalette) = buildThemeV2 {
     colorSchemeTransitionSpec = tween(180)
 
     properties[radii] = mapOf(
-        radiusXSmall to 6.dp,
-        radiusSmall to 10.dp,
-        radiusMedium to 14.dp,
-        radiusLarge to 20.dp,
-        radiusXLarge to 26.dp,
-        radiusFull to 999.dp,
+        radiusXSmall to 0.dp,
+        radiusSmall to 2.dp,
+        radiusMedium to 4.dp,
+        radiusLarge to 4.dp,
+        radiusXLarge to 4.dp,
+        radiusFull to 4.dp,
+        radiusHairline to 1.dp,
     )
 
-    // Hierarchy comes from size and color steps, so only 400, 500 and 600 are used.
+    // Flat futurism: monospace typography, tight tracking, geometric
+    val monoText = TextStyle(
+        fontFamily = GeistMono,
+        letterSpacing = 0.em,
+        textDirection = TextDirection.Content,
+    )
     properties[typography] = mapOf(
-        display to baseText.copy(fontSize = 32.sp, lineHeight = 35.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.03).em),
-        title to baseText.copy(fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em),
-        heading to baseText.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em),
-        body to baseText.copy(fontSize = 15.sp, lineHeight = 22.5.sp),
-        bodySmall to baseText.copy(fontSize = 13.5.sp, lineHeight = 19.5.sp),
-        label to baseText.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium),
-        caption to baseText.copy(fontSize = 12.sp, lineHeight = 16.sp),
-        code to TextStyle(fontFamily = GeistMono, fontSize = 12.5.sp, lineHeight = 19.5.sp, textDirection = TextDirection.Ltr),
-        eyebrow to baseText.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.08.em),
-        wordmark to baseText.copy(fontSize = 56.sp, lineHeight = 52.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.08.em),
+        display to monoText.copy(fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
+        title to monoText.copy(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+        heading to monoText.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
+        body to monoText.copy(fontSize = 13.sp, lineHeight = 20.sp),
+        bodySmall to monoText.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
+        label to monoText.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+        caption to monoText.copy(fontSize = 10.5.sp, lineHeight = 14.sp),
+        code to monoText.copy(fontSize = 11.5.sp, lineHeight = 17.sp, textDirection = TextDirection.Ltr),
+        eyebrow to monoText.copy(fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.em),
+        wordmark to monoText.copy(fontSize = 48.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.em),
     )
 
-    // Selection keeps a stronger tint than accent soft, which is too faint behind selected text.
+    // Selection: high contrast, no soft tints
     colorScheme(ColorScheme.Light) {
         properties[colors] = lightColors(palette.light)
         defaultContentColor = Palette.LightText
         defaultIndication = rememberHoverIndication(Palette.LightText, palette.light.accent)
-        defaultTextSelectionColors = TextSelectionColors(palette.light.accent, palette.light.accent.copy(alpha = 0.25f))
+        defaultTextSelectionColors = TextSelectionColors(palette.light.accent, palette.light.accent.copy(alpha = 0.35f))
     }
 
     colorScheme(ColorScheme.Dark) {
         properties[colors] = darkColors(palette.dark)
         defaultContentColor = Palette.Text
         defaultIndication = rememberHoverIndication(Palette.Text, palette.dark.accent)
-        defaultTextSelectionColors = TextSelectionColors(palette.dark.text, palette.dark.text.copy(alpha = 0.35f))
+        defaultTextSelectionColors = TextSelectionColors(palette.dark.accent, palette.dark.accent.copy(alpha = 0.35f))
     }
 
     colorScheme(PureBlack) {
         properties[colors] = pureBlackColors(palette.black)
         defaultContentColor = Palette.Text
         defaultIndication = rememberHoverIndication(Palette.Text, palette.black.accent)
-        defaultTextSelectionColors = TextSelectionColors(palette.black.text, palette.black.text.copy(alpha = 0.35f))
+        defaultTextSelectionColors = TextSelectionColors(palette.black.accent, palette.black.accent.copy(alpha = 0.35f))
     }
 
-    defaultTextStyle = baseText.copy(fontSize = 15.sp, lineHeight = 22.5.sp)
+    defaultTextStyle = monoText.copy(fontSize = 13.sp, lineHeight = 20.sp)
 }
