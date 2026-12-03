@@ -1,11 +1,12 @@
 # Pushing a tag like v0.2.0 tests and builds the signed phone and watch APKs and the Pebble watchapp, and attaches
-# them to a DRAFT release; the `desktop` job adds the Windows, macOS and Linux installers to it (see there for their
-# optional signing secrets), and the `flatpak` job the Linux Flatpak bundle.
+# them to a DRAFT release; the `desktop` job adds the Windows installer to it (see there for its
+# optional signing secrets).
 # Publishing the draft (on GitHub) is what makes it the latest release the app offers as an update.
 #
 # Repo secrets (Settings → Secrets and variables → Actions):
 #   ANDROID_KEYSTORE_BASE64  the release keystore, base64-encoded
 #   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   WINDOWS_CERT_PFX_BASE64, WINDOWS_CERT_PASSWORD   a code-signing certificate (.pfx), base64-encoded (optional)
 name: Release
 
 on:
@@ -116,12 +117,8 @@ jobs:
           | Your computer | Download |
           |---|---|
           | Windows 10 or 11 | \`kyllene-desktop-$v.msi\`: installs for you alone, no administrator needed |
-          | A Mac with Apple silicon | \`kyllene-desktop-$v.dmg\`: drag Kyllene into Applications |
-          | Debian, Ubuntu and the like | \`kyllene-desktop-${v}_amd64.deb\` |
-          | Any Linux with Flatpak (x86_64) | \`flatpak install --user https://kyllene.app/kyllene.flatpakref\`, or the file \`kyllene-desktop-${v}_x86_64.flatpak\` |
 
           Once Kyllene is installed, Settings → About offers each new version; on Windows, Install updates it in place.
-          The Flatpak updates like any other, with \`flatpak update\` or your software centre, from either install.
 
           ## Support Kyllene
 
@@ -136,32 +133,15 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks" keystore.properties
 
-  # The desktop installers, each built on its own system (jpackage makes only the one it runs on), added to the draft
-  # above as kyllene-desktop-1.2.3.msi, kyllene-desktop-1.2.3.dmg and kyllene-desktop-1.2.3_amd64.deb: the names the
-  # desktop app looks for when it checks for an update.
+  # The desktop installers, built on Windows only (jpackage makes only the one it runs on), added to the draft
+  # above as kyllene-desktop-1.2.3.msi: the name the desktop app looks for when it checks for an update.
   #
-  # Signing is optional; without these secrets the installers are unsigned, and Windows SmartScreen and macOS
-  # Gatekeeper warn before they open.
+  # Signing is optional; without these secrets the installer is unsigned, and Windows SmartScreen warns before it opens.
   #   WINDOWS_CERT_PFX_BASE64, WINDOWS_CERT_PASSWORD   a code-signing certificate (.pfx), base64-encoded
-  #   MAC_CERT_P12_BASE64, MAC_CERT_PASSWORD           a "Developer ID Application" certificate (.p12), base64-encoded
-  #   MAC_SIGN_IDENTITY                                its name after "Developer ID Application: ", e.g. "Jane Doe (AB12CD34EF)"
-  #   MAC_NOTARY_APPLE_ID, MAC_NOTARY_PASSWORD, MAC_TEAM_ID   for notarisation (an app-specific password)
-  # Desktop installers start alongside Android instead of waiting for its draft; `desktop-attach` uploads them once
-  # both finish.
   desktop:
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            task: packageReleaseMsi
-          - os: macos-latest
-            task: packageReleaseDmg
-          - os: namespace-profile-linux-x64
-            task: packageReleaseDeb
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     timeout-minutes: 45
     defaults:
       run:
@@ -184,53 +164,17 @@ jobs:
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: macOS signing certificate
-        if: runner.os == 'macOS'
-        env:
-          CERT: ${{ secrets.MAC_CERT_P12_BASE64 }}
-          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
-          IDENTITY: ${{ secrets.MAC_SIGN_IDENTITY }}
-          APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
-          NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
-          TEAM_ID: ${{ secrets.MAC_TEAM_ID }}
-        run: |
-          if [ -z "$CERT" ]; then echo "::warning::No macOS signing certificate: the DMG is unsigned"; exit 0; fi
-          keychain="$RUNNER_TEMP/signing.keychain-db"
-          password="$(openssl rand -base64 24)"
-          echo "$CERT" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
-          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          rm "$RUNNER_TEMP/cert.p12"
-          {
-            echo "compose.desktop.mac.sign=true"
-            echo "compose.desktop.mac.signing.identity=$IDENTITY"
-            echo "compose.desktop.mac.signing.keychain=$keychain"
-          } >> gradle.properties
-          if [ -n "$APPLE_ID" ]; then
-            {
-              echo "compose.desktop.mac.notarization.appleID=$APPLE_ID"
-              echo "compose.desktop.mac.notarization.password=$NOTARY_PASSWORD"
-              echo "compose.desktop.mac.notarization.teamID=$TEAM_ID"
-            } >> gradle.properties
-            echo "NOTARIZE=1" >> "$GITHUB_ENV"
-          fi
-
       - name: Build the installer
         # The installer bundles this JDK, not whichever one Gradle's own toolchain settings pick to run on.
-        # Keep gradle.properties's -Xmx4g here: macos-latest standard runners have 7 GB RAM.
+        # Keep gradle.properties's -Xmx4g here: windows-latest standard runners have 7 GB RAM.
         env:
           HERALD_PACKAGING_JDK: ${{ env.JAVA_HOME }}
         run: >
           ./gradlew --no-daemon
-          :desktopApp:${{ matrix.task }} ${{ env.NOTARIZE && ':desktopApp:notarizeReleaseDmg' || '' }}
+          :desktopApp:packageReleaseMsi
           -PappVersion="${GITHUB_REF_NAME#v}" -PreleasesRepo="$GITHUB_REPOSITORY"
 
       - name: Localize the MSI description
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $packages = @(Get-ChildItem desktopApp/build/compose/binaries/main-release/msi -Filter *.msi)
@@ -239,7 +183,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Sign the MSI
-        if: runner.os == 'Windows'
         shell: pwsh
         env:
           CERT: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
@@ -263,15 +206,7 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           out=desktopApp/build/compose/binaries/main-release
           mkdir -p dist
-          case "${{ runner.os }}" in
-            Windows) cp "$out"/msi/*.msi "dist/kyllene-desktop-$v.msi" ;;
-            macOS) cp "$out"/dmg/*.dmg "dist/kyllene-desktop-$v.dmg" ;;
-            Linux)
-              dest="dist/kyllene-desktop-${v}_amd64.deb"
-              cp "$out"/deb/*.deb "$dest"
-              python3 packaging/desktop/localize-deb-description.py "$dest"
-              ;;
-          esac
+          cp "$out"/msi/*.msi "dist/kyllene-desktop-$v.msi"
           (
             cd dist
             for file in kyllene-desktop-*; do
@@ -281,18 +216,12 @@ jobs:
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: desktop-installer-${{ runner.os }}
+          name: desktop-installer-windows
           path: dist/*
           if-no-files-found: error
           retention-days: 14
 
-      - name: Remove the signing keychain
-        if: always() && runner.os == 'macOS'
-        run: |
-          if [ -f "$RUNNER_TEMP/signing.keychain-db" ]; then security delete-keychain "$RUNNER_TEMP/signing.keychain-db"; fi
-
-  # Runs whenever the draft exists and the run wasn't cancelled, even if one OS leg failed (`fail-fast: false`), so the
-  # other installers still attach.
+  # Runs whenever the draft exists and the run wasn't cancelled, so the Windows installer still attaches.
   desktop-attach:
     needs: [release, desktop]
     if: ${{ !cancelled() && needs.release.result == 'success' && (needs.desktop.result == 'success' || needs.desktop.result == 'failure') }}
@@ -315,149 +244,3 @@ jobs:
             exit 0
           fi
           gh release upload --clobber --repo "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "${files[@]}"
-
-  # The stable Flatpak, app.kyllene.Kyllene, added to the draft as kyllene-desktop-1.2.3_x86_64.flatpak for a manual
-  # install. It is built offline from this tag's commit, like the Linux workflow's Devel build, and installing it
-  # fetches the Freedesktop runtime from Flathub. It never checks GitHub for updates (no -PreleasesRepo): a Flatpak
-  # takes new versions from its remote. The bundle's commit is signed and names our repository
-  # (https://flatpak.kyllene.app/repo/, see flatpak-repo.yml) as that remote, so `flatpak update` reaches it.
-  #   FLATPAK_GPG_PRIVATE_KEY   the repository's signing key (ASCII-armoured, no passphrase); its public half is
-  #                             packaging/flatpak/kyllene-repo.asc. Without it the bundle has no remote and never updates.
-  flatpak-checks:
-    uses: ./.github/workflows/linux-checks.yml
-    secrets:
-      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-  # Privileged Namespace runner so Flatpak's bwrap can pivot_root inside the micro-VM container.
-  flatpak:
-    permissions:
-      contents: read
-    runs-on: namespace-profile-linux-x64;container.privileged=true
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # The Flatpak build clones this checkout; a shallow one can't be cloned reliably.
-          fetch-depth: 0
-
-      - name: Install Flatpak tools
-        uses: ./.github/actions/apt-install
-        with:
-          packages: flatpak flatpak-builder ostree xvfb xauth xdotool python3-pil xdg-desktop-portal gnome-keyring
-      - name: Ensure D-Bus and runtime dir
-        run: |
-          if [ ! -S /run/dbus/system_bus_socket ]; then
-            sudo mkdir -p /run/dbus
-            sudo dbus-daemon --system --fork
-          fi
-          if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
-            runtime_dir="$RUNNER_TEMP/xdg-runtime"
-            mkdir -m 700 -p "$runtime_dir"
-            echo "XDG_RUNTIME_DIR=$runtime_dir" >> "$GITHUB_ENV"
-          fi
-      - name: Install Flatpak SDK
-        run: |
-          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user --noninteractive flathub org.freedesktop.Sdk//26.08 org.freedesktop.Platform//26.08
-
-      - name: Packaging contracts
-        run: |
-          mkdir -p "$RUNNER_TEMP/fontconfig-sdk"
-          cat > "$RUNNER_TEMP/fontconfig-sdk/fc-list" <<'SH'
-          #!/bin/sh
-          set -eu
-          fixture="$(dirname "$(realpath "$FONTCONFIG_FILE")")"
-          exec flatpak run --filesystem="$fixture" --filesystem="$GITHUB_WORKSPACE:ro" \
-            --env="FONTCONFIG_FILE=$FONTCONFIG_FILE" --command=fc-list org.freedesktop.Sdk//26.08 "$@"
-          SH
-          chmod +x "$RUNNER_TEMP/fontconfig-sdk/fc-list"
-          PATH="$RUNNER_TEMP/fontconfig-sdk:$PATH" dbus-run-session -- \
-            python3 -m unittest discover -s packaging/flatpak/tests -p test_fonts.py -v
-
-      - name: Select the tagged source
-        run: |
-          git update-ref refs/heads/flatpak-release "$GITHUB_SHA"
-          python3 packaging/flatpak/prepare-ci.py \
-            packaging/flatpak/app.kyllene.Kyllene.Devel.json \
-            --repository "file://$GITHUB_WORKSPACE" \
-            --ref flatpak-release --commit "$GITHUB_SHA" --release "${GITHUB_REF_NAME#v}"
-
-      # Maven Central answers a burst of requests from a shared runner address with HTTP 429. Downloads restored
-      # from an earlier run aren't fetched again; download-sources.py first drops any that don't match their
-      # checksum, since flatpak-builder checks one only when it downloads it. Restore only: a cache saved on a tag can
-      # be read back only by that tag, so saving one would just take room from master's.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .flatpak-builder/downloads
-          key: flatpak-downloads-${{ hashFiles('packaging/flatpak/app.kyllene.Kyllene.Devel.json', 'packaging/flatpak/gradle-sources.json') }}
-          restore-keys: flatpak-downloads-
-
-      - name: Download sources
-        run: python3 packaging/flatpak/download-sources.py build/flatpak packaging/flatpak/release.json
-
-      - name: Build offline
-        run: flatpak-builder --user --disable-download --repo=build/flatpak-repo build/flatpak packaging/flatpak/release.json
-
-      - name: Sign and bundle
-        env:
-          GPG_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
-        run: |
-          remote=""
-          if [ -n "$GPG_KEY" ]; then
-            export GNUPGHOME="$RUNNER_TEMP/gnupg"
-            mkdir -m 700 "$GNUPGHOME"
-            printf '%s\n' "$GPG_KEY" | gpg --batch --import
-            key="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')"
-            flatpak build-sign --arch=x86_64 --gpg-sign="$key" --gpg-homedir="$GNUPGHOME" build/flatpak-repo app.kyllene.Kyllene stable
-            gpg --dearmor < packaging/flatpak/kyllene-repo.asc > "$RUNNER_TEMP/kyllene-repo.gpg"
-            remote="--repo-url=https://flatpak.kyllene.app/repo/ --gpg-keys=$RUNNER_TEMP/kyllene-repo.gpg"
-          else
-            echo "::warning::No FLATPAK_GPG_PRIVATE_KEY: the Flatpak bundle has no repository and won't update"
-          fi
-          flatpak build-bundle $remote --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
-            build/flatpak-repo build/kyllene.flatpak app.kyllene.Kyllene stable
-
-      - name: Remove the signing key
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/gnupg"
-
-      # As in the Linux workflow: its own bus, and an unlocked keyring answering the Secret portal.
-      - name: Installed sandbox smoke
-        run: |
-          mkdir -p ~/.config/xdg-desktop-portal
-          printf '[preferred]\ndefault=*\norg.freedesktop.impl.portal.Secret=gnome-keyring\n' \
-            > ~/.config/xdg-desktop-portal/portals.conf
-          dbus-run-session -- sh -c 'printf smoke | gnome-keyring-daemon --unlock --components=secrets >/dev/null &&
-            python3 packaging/flatpak/tests/installed_smoke.py --app app.kyllene.Kyllene build/kyllene.flatpak'
-
-      # Real candidate bundle on release (reused from Sign and bundle so we don't re-bundle twice); the PR workflow
-      # uses the tiny fixture for this matrix.
-      - name: Repository update qualification
-        run: timeout 1200 sh packaging/flatpak/tests/repo_smoke.sh --bundle build/kyllene.flatpak build/flatpak-repo app.kyllene.Kyllene stable
-
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: qualified-flatpak
-          path: build/kyllene.flatpak
-          if-no-files-found: error
-          # Long enough to re-run a failed Android job days later without rebuilding the Flatpak.
-          retention-days: 14
-
-  flatpak-attach:
-    needs: [release, flatpak, flatpak-checks]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: qualified-flatpak
-          path: build
-      - name: Add to the draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          file="kyllene-desktop-${GITHUB_REF_NAME#v}_x86_64.flatpak"
-          cp build/kyllene.flatpak "$file"
-          sha256sum "$file" > "$file.sha256"
-          gh release upload --repo "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$file" "$file.sha256"
