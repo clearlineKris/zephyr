@@ -27,6 +27,7 @@ import dev.hermeskotlin.core.cron.CronApi
 import dev.hermeskotlin.core.insights.InsightsApi
 import dev.hermeskotlin.core.config.ConfigApi
 import dev.hermeskotlin.core.connection.GatewayConnection
+import dev.hermeskotlin.core.diagnostics.DiagnosticsLog
 import dev.hermeskotlin.core.gateway.AccessTokens
 import dev.hermeskotlin.core.gateway.ConnectionCheck
 import dev.hermeskotlin.core.gateway.GatewayProbe
@@ -111,18 +112,20 @@ val coreModule = module {
     single { ProfilesApi(get()) }
     single { ProfileStore(get()) }
     single { SettingsStore(get(), get()) }
+    single { DiagnosticsLog() }
     single {
         val client = get<HttpClient>()
         GatewayConnection(
             auth = get(),
             openSocket = { url, ticket -> client.openGatewaySocket(url, ticket) },
             scope = get(),
+            diagnostics = get(),
         )
     }
     single { ToolRiskStore(get()) }
     single { OfflineCache(get<OfflineDatabase>().dao(), get()) { getTimeMillis() } }
     single { ActiveSessions(get(), get(), profiles = get()) }
-    single { ChatHost(get(), get(), get(), get(), get(), get(), active = get()) }
+    single { ChatHost(get(), get(), get(), get(), get(), get(), active = get(), diagnostics = get()) }
     single(createdAtStart = true) { AttentionTracker(get(), get(), get(), get()) }
     single(createdAtStart = true) { SessionWatcher(get(), get(), get(), get(), get()) }
     single { SeenStore(get()) { getTimeMillis() / 1000.0 } }

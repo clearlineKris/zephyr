@@ -2,6 +2,7 @@ package dev.hermeskotlin.core.chat
 
 import dev.hermeskotlin.core.cache.OfflineCache
 import dev.hermeskotlin.core.connection.GatewayConnection
+import dev.hermeskotlin.core.diagnostics.DiagnosticsLog
 import dev.hermeskotlin.core.gateway.GatewayUrl
 import dev.hermeskotlin.core.sessions.ActiveSessions
 import dev.hermeskotlin.core.sessions.SessionsApi
@@ -34,6 +35,7 @@ class ChatHost(
     private val settings: SettingsStore? = null,
     /** What the gateway lists as live, so the open chat attaches while its session runs elsewhere. */
     private val active: ActiveSessions? = null,
+    private val diagnostics: DiagnosticsLog? = null,
 ) {
     /** What a new chat started on this device tells the agent first: the setting, read when the chat is created. */
     val startInstruction: () -> String? = { settings?.startInstruction() }
@@ -110,6 +112,7 @@ class ChatHost(
             sideTasks = key?.let(sideTasks::remove).orEmpty(), startInstruction = startInstruction, ownerVersion = _ownerVersion.value,
             dismissedSideTaskIds = key?.let(dismissedSideTasks::remove).orEmpty(), active = active,
             initialTurnStartedAtMillis = key?.let(runningTurnStarts::get),
+            diagnostics = diagnostics,
         )
             .also { it.start() }
             .also { _session.value = it }

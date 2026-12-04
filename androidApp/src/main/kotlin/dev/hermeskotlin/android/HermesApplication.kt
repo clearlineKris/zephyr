@@ -69,8 +69,6 @@ class HermesApplication : Application() {
         koin.get<WearRequests>().start()
         koin.get<PebbleRequests>().start()
         koin.get<WatchRinger>().start()
-        // Wear OS watches and Pebbles ring along with the phone.
-        koin.get<ChatNotifications>().alsoRings = ChatNotifications.AllRings(listOf(koin.get<WatchRinger>(), koin.get<PebbleRinger>()))
         koin.get<WatchAccentSync>().start()
         koin.get<ChatNotifier>().start()
         koin.get<BotNotifier>().start()

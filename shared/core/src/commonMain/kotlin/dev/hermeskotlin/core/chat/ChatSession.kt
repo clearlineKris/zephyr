@@ -3,6 +3,8 @@ package dev.hermeskotlin.core.chat
 import dev.hermeskotlin.core.cache.OfflineCache
 import dev.hermeskotlin.core.connection.ConnectionState
 import dev.hermeskotlin.core.connection.GatewayConnection
+import dev.hermeskotlin.core.diagnostics.DiagnosticCause
+import dev.hermeskotlin.core.diagnostics.DiagnosticsLog
 import dev.hermeskotlin.core.gateway.GatewayUrl
 import dev.hermeskotlin.core.network.ApiResult
 import dev.hermeskotlin.core.network.errorMessage
@@ -106,6 +108,7 @@ class ChatSession(
     private val active: ActiveSessions? = null,
     /** When a running turn left behind on this device began (epoch ms), kept by [ChatHost] across chat switches. */
     initialTurnStartedAtMillis: Long? = null,
+    private val diagnostics: DiagnosticsLog? = null,
 ) {
     /** Consumed once an idle resume or any turn lifecycle event supersedes the stashed start time. */
     @kotlin.concurrent.Volatile private var stashedTurnStartedAtMillis: Long? = initialTurnStartedAtMillis
@@ -2750,7 +2753,25 @@ class ChatSession(
             val reconnected = attachedBefore || streamMutex.withLock { seqRuntime != null }
             // A send on this link may have attached first; that runtime is kept, not resumed a second time.
             val outcome = runCatchingAttach(connectionState.client, reconnected = reconnected, reuse = true)
-            if (outcome == AttachOutcome.Attached) attachedBefore = true
+            if (outcome == AttachOutcome.Attached) {
+                attachedBefore = true
+                if (reconnected) {
+                    val unknownKeys = _state.value.messages
+                        .filterIsInstance<ChatMessage.User>()
+                        .filter { it.check == SendCheck.Unknown }
+                        .map { it.key }
+                    if (unknownKeys.isNotEmpty()) {
+                        diagnostics?.record(
+                            DiagnosticCause.SessionRecovery,
+                            "Session",
+                            "Auto-reconciling ${unknownKeys.size} unsettled prompt(s) after reconnect",
+                            storedSessionId = _state.value.storedSessionId,
+                            runtimeSessionId = _state.value.runtimeSessionId,
+                        )
+                        unknownKeys.forEach { checkDelivery(it) }
+                    }
+                }
+            }
             if (connectedClient() === connectionState.client) {
                 connectionAttach.value = ConnectionAttach(connectionState.client, outcome, active?.live?.value)
             }
@@ -3167,10 +3188,24 @@ class ChatSession(
             }
             // Swap the live copy for the stored rows, which now hold the other client's prompt for sure.
             "message.complete" -> {
+                val payload = event.payload as? JsonObject
+                val status = payload.string("status")
+                val cause = when (status) {
+                    "error" -> DiagnosticCause.InferenceProviderFailure
+                    "interrupted" -> DiagnosticCause.UserCancellation
+                    else -> DiagnosticCause.TaskCompletion
+                }
+                diagnostics?.record(
+                    cause,
+                    "Turn",
+                    "message.complete status=${status ?: "complete"}",
+                    storedSessionId = _state.value.storedSessionId,
+                    runtimeSessionId = _state.value.runtimeSessionId,
+                )
                 // Nothing can still wait on a person once the turn is over; this also clears a
                 // clarify answered on another client, which gets no request.cancel.
                 _state.update { it.copy(inputRequests = emptyList()) }
-                val reread = foreignTurn || rewound || stoppedUnnamed(event.payload as? JsonObject)
+                val reread = foreignTurn || rewound || stoppedUnnamed(payload)
                 // The receipt just named the prompt's row, so a reaction held during the turn can land now. One it
                 // didn't name is read from the transcript, by the read below when there is one.
                 landHeldReactions(now).takeUnless { reread }?.forEach { held -> scope.launch { loadHistory(reaction = held) } }
@@ -3188,6 +3223,13 @@ class ChatSession(
             }
             "clarify.request", "approval.request" -> {
                 val parsed = InputRequest.parseEvent(event.type, event.payload as? JsonObject) ?: return
+                diagnostics?.record(
+                    DiagnosticCause.PendingAuthorization,
+                    "Authorization",
+                    "Pending ${event.type} (${parsed.id})",
+                    storedSessionId = _state.value.storedSessionId,
+                    runtimeSessionId = _state.value.runtimeSessionId,
+                )
                 _state.update { it.copy(inputRequests = it.inputRequests.plusNew(listOf(parsed))) }
             }
             "request.cancel", "approval.cancelled", "clarify.settled", "approval.settled", "approval.responded" -> {

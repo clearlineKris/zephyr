@@ -10,9 +10,7 @@ import dev.hermeskotlin.android.phone.PhoneConfirmations
 import dev.hermeskotlin.android.push.PushListener
 import dev.hermeskotlin.core.phone.PhoneToolRunner
 import dev.hermeskotlin.core.phone.PhoneToolsBridge
-import dev.hermeskotlin.core.phone.quietNow
 import dev.hermeskotlin.core.settings.SettingsStore
-import java.time.LocalTime
 import dev.hermeskotlin.android.push.PushStore
 import dev.hermeskotlin.core.inbox.InboxApi
 import dev.hermeskotlin.core.inbox.InboxNotices
@@ -31,14 +29,8 @@ val notifyModule = module {
     single { AppVisibility(androidApplication()) }
     single {
         val koin = getKoin()
-        // A voice chat or a call already on, here or from the watch, has you: a question there is asked on it, and
-        // one elsewhere waits as a notification, not rung over it.
         ChatNotifications(androidContext(), get()).apply {
             voiceOn = { koin.get<VoiceCallKeeper>().holding || koin.get<WatchRelay>().onCall }
-            quietUntil = {
-                val now = LocalTime.now()
-                koin.get<SettingsStore>().settings.value?.takeIf { it.quietNow(now.hour * 60 + now.minute) }?.quietUntil
-            }
         }
     } bind InboxNotices::class
     // Why the agent called, from the call picked up on the watch to the call the watch starts.

@@ -7,16 +7,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
 import android.graphics.drawable.Icon
-import android.media.RingtoneManager
 import android.media.session.MediaSession
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import androidx.core.os.HandlerCompat
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -34,20 +29,10 @@ import dev.hermeskotlin.core.chat.choicesAway
 import dev.hermeskotlin.core.connection.ConnectionState
 import dev.hermeskotlin.core.inbox.InboxNotice
 import dev.hermeskotlin.core.inbox.InboxNotices
-import dev.hermeskotlin.core.phone.AgentCall
 import dev.hermeskotlin.core.phone.CallOpeners
-import dev.hermeskotlin.core.phone.CallOutcome
-import dev.hermeskotlin.core.phone.CallReason
-import dev.hermeskotlin.ui.calls.agentCallReason
-import dev.hermeskotlin.ui.calls.callReason
-import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 
 /** Builds and posts every notification the app shows; the actions land in [NotificationActionReceiver]. */
 /** One bot's line in a room's notification, with when it was written. */
@@ -62,8 +47,9 @@ class ChatNotifications(
     private val manager = NotificationManagerCompat.from(context)
 
     init {
-        // Running turns once had a louder channel of their own (a Live Update); everything ongoing is quiet now.
+        // Running turns once had a louder channel of their own; remove legacy call & working channels (ZPH-002 / ZPH-003).
         manager.deleteNotificationChannel(CHANNEL_WORKING_OLD)
+        manager.deleteNotificationChannel(CHANNEL_CALLS)
         createChannels()
     }
 
@@ -115,122 +101,43 @@ class ChatNotifications(
                     .setDescription(str(R.string.channel_voice_description))
                     .setShowBadge(false)
                     .build(),
-                NotificationChannelCompat.Builder(CHANNEL_CALLS, NotificationManagerCompat.IMPORTANCE_HIGH)
-                    .setName(str(R.string.channel_calls_name))
-                    .setDescription(str(R.string.channel_calls_description))
-                    .setSound(
-                        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build(),
-                    )
-                    .setVibrationEnabled(true)
-                    .setVibrationPattern(RING_VIBRATION)
+                NotificationChannelCompat.Builder(CHANNEL_EXCEPTIONS, NotificationManagerCompat.IMPORTANCE_HIGH)
+                    .setName("Exceptions & errors")
+                    .setDescription("Failed turns, gateway/provider errors, and unresolved operational conditions.")
                     .build(),
             ),
         )
     }
 
-    /**
-     * A call ringing, by [id]: for an answer ([request]), so Decline or ringing out can post the usual notification;
-     * or one the agent placed ([agent]), whose end goes back to it. [talk]: answering puts Hermes on the line, rather
-     * than opening the chat.
-     */
+    /** Kept for WatchRinger/PebbleRinger compatibility; phone-call ringing is removed in Zephyr (ZPH-002). */
     class Ringing(
         val id: String,
         val storedSessionId: String?,
         val title: String?,
         val request: InputRequest?,
         val talk: Boolean = false,
-        val agent: AgentCall? = null,
-    ) {
-        /** The ring-out's token: Android matches it by identity, and request ids come back as copies from intents. */
-        internal val timer = Any()
-    }
+    )
 
     private val _ringing = MutableStateFlow<Map<String, Ringing>>(emptyMap())
 
-    /** A voice chat or a call is on: nothing rings over it. */
     var voiceOn: () -> Boolean = { false }
-
-    /**
-     * When quiet hours end, in minutes into the day, while they're on now (Settings → Phone tools → Calls); else null.
-     * Nothing rings in them, here or on the watch.
-     */
     var quietUntil: () -> Int? = { null }
 
-    private fun quietNow() = quietUntil() != null
-
-    /** Somewhere else that rings along with this phone, Herald on the watch. */
     interface AlsoRings {
-        /**
-         * Rings for [call] there too; true when it tries, so this phone's call isn't shown there as well. Should it
-         * not ring after all, it calls [showOnWatch].
-         */
         fun ring(call: Ringing): Boolean
-
-        /**
-         * The call for [requestId] stopped ringing here. A watch that ended it was dropped from those it rang first,
-         * so it isn't told.
-         */
         fun stop(requestId: String)
-
-        /** Request [requestId] is answered or over, wherever it shows. */
         fun gone(requestId: String) = Unit
-
-        /**
-         * Whether the phone's call for [requestId] shows on the watch, now that [by] wants it [show]n (none of its
-         * watches said it rings), or not (one did, late), or has no watch ringing for it any more and wants neither
-         * (null); null to leave it as it is.
-         */
         fun showsCall(requestId: String, show: Boolean?, by: AlsoRings): Boolean? = show
     }
 
-    /** Each of [rings] rings along: the Wear OS watches and the Pebbles. */
     class AllRings(private val rings: List<AlsoRings>) : AlsoRings {
-        /** A call's [ringing]: those of [rings] whose watches may still ring, and whether one asked for the call. */
-        private class Ringers(val those: MutableSet<AlsoRings>, var asked: Boolean = false)
-
-        private val ringing = mutableMapOf<String, Ringers>()
-
-        override fun ring(call: Ringing): Boolean {
-            // Every one is asked, whatever the others say.
-            val those = rings.filter { it.ring(call) }
-            if (those.isNotEmpty()) synchronized(ringing) { ringing[call.id] = Ringers(those.toMutableSet()) }
-            return those.isNotEmpty()
-        }
-
-        override fun stop(requestId: String) {
-            synchronized(ringing) { ringing.remove(requestId) }
-            rings.forEach { it.stop(requestId) }
-        }
-
+        override fun ring(call: Ringing): Boolean = false
+        override fun stop(requestId: String) = rings.forEach { it.stop(requestId) }
         override fun gone(requestId: String) = rings.forEach { it.gone(requestId) }
-
-        // Shown once every one ringing gave up and one asked for it: a watch ringing itself doesn't show the phone's
-        // call too, and one picked up there (to answer on the phone) doesn't hold it back from the others.
-        override fun showsCall(requestId: String, show: Boolean?, by: AlsoRings): Boolean? = synchronized(ringing) {
-            val now = ringing[requestId] ?: return@synchronized null
-            if (show == false) {
-                now.those += by
-                return@synchronized false
-            }
-            now.those -= by
-            if (show == true) now.asked = true
-            if (now.those.isEmpty() && now.asked) true else null
-        }
     }
 
     var alsoRings: AlsoRings? = null
-
-    /** The calls ringing now, by request id: the call screen closes once its own is gone. */
     val ringing: StateFlow<Map<String, Ringing>> = _ringing.asStateFlow()
-
-    /** Requests that already rang: one that comes back (Herald was opened and left again) is a plain notification. */
-    private val rang = LinkedHashSet<String>()
-
-    private val main = Handler(Looper.getMainLooper())
 
     val canPost: Boolean
         get() = manager.areNotificationsEnabled() && (
@@ -320,6 +227,8 @@ class ChatNotifications(
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicSummary(str(R.string.app_name), "Active background session"))
             // Shown at once: Android holds a deferred one back, and updates to it with it.
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(0, str(R.string.notification_turn_off), action(NotificationActionReceiver.ACTION_DISCONNECT, "disconnect"))
@@ -399,15 +308,15 @@ class ChatNotifications(
         storedSessionId: String?,
         title: String?,
         request: InputRequest,
-        ring: Boolean = false,
-        talk: Boolean = false,
+        @Suppress("UNUSED_PARAMETER") ring: Boolean = false,
+        @Suppress("UNUSED_PARAMETER") talk: Boolean = false,
         quiet: Boolean = false,
     ): Boolean {
-        val rings = ring && !voiceOn() && !quietNow() && (request is InputRequest.Approval || request is InputRequest.Clarify) && synchronized(rang) { request.id !in rang }
-        if (rings) return postCall(Ringing(request.id, storedSessionId, title, request, talk))
         val builder = base(CHANNEL_REQUESTS, storedSessionId, title)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicSummary(str(R.string.app_name), "Hermes needs your attention"))
             .setSubText(title)
         // [quiet]: asked on a call from the watch. It waits here in case that call doesn't get it answered,
         // without a sound, and without showing on the watch over the call.
@@ -475,219 +384,14 @@ class ChatNotifications(
     }
 
     fun cancelRequest(id: String) {
-        stopRinging(id)
         manager.cancel(id, REQUEST_ID)
-        alsoRings?.gone(id)
     }
 
-    /**
-     * Rings for [request] like an incoming call: Answer opens its chat (unlocking first), Decline turns it into the
-     * usual notification, and so does no answer within [RING_MS]. Over the lock screen or with the screen off it
-     * takes the whole screen ([IncomingCallActivity]), which says only who's calling and why, never the question.
-     */
-    @SuppressLint("MissingPermission") // canPost checks it.
-    private fun postCall(call: Ringing): Boolean {
-        if (!canPost) return false
-        if (call.request != null) {
-            synchronized(rang) {
-                rang += call.id
-                if (rang.size > MAX_RANG) rang.remove(rang.first())
-            }
-        }
-        _ringing.update { it + (call.id to call) }
-        // Herald on the watch rings itself, with an Answer that talks there: this phone's call isn't shown on it too,
-        // unless the watch doesn't say it rings ([showOnWatch]).
-        val watchRings = alsoRings?.ring(call) == true
-        manager.notify(call.id, CALL_ID, callNotification(call, localOnly = watchRings))
-        HandlerCompat.postDelayed(main, { rangOut(call.id) }, call.timer, RING_MS)
-        return true
-    }
-
-    /**
-     * Rings for a call the agent placed ([dev.hermeskotlin.core.phone.PhoneTool.CallMe]) and waits for how it ends:
-     * Answer puts Hermes on the line in [storedSessionId]'s chat (a new one when null), which opens with [reason].
-     * Never over a call or a voice chat already on: that's [CallOutcome.Busy]. Never in quiet hours either:
-     * [CallOutcome.Quiet]. Null when Herald may not ring.
-     */
-    suspend fun ringForAgent(storedSessionId: String?, title: String?, reason: CallReason): CallOutcome? {
-        if (quietNow()) return CallOutcome.Quiet
-        val call = AgentCall(reason)
-        val id = AGENT_CALL_PREFIX + UUID.randomUUID()
-        val rings = withContext(Dispatchers.Main) {
-            if (voiceOn()) null else postCall(Ringing(id, storedSessionId, title, null, talk = true, agent = call))
-        } ?: return CallOutcome.Busy
-        if (!rings) return null
-        try {
-            return call.outcome()
-        } finally {
-            // The tool gave up (switched off, out of time): it stops ringing.
-            withContext(NonCancellable + Dispatchers.Main) { stopRinging(id) }
-        }
-    }
-
-    /**
-     * Whether this phone's call for [requestId] shows on the watch too, as [by] [want]s: it does once Kyllene didn't
-     * say it rings on any watch rung for it ([AlsoRings.showsCall]), and stops again should one say so late. Ringing
-     * on as it is, from where it got to.
-     */
-    @SuppressLint("MissingPermission") // It's only ever posted when canPost.
-    fun showOnWatch(requestId: String, want: Boolean?, by: AlsoRings) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            main.post { showOnWatch(requestId, want, by) }
-            return
-        }
-        val call = _ringing.value[requestId] ?: return
-        val show = alsoRings?.showsCall(requestId, want, by) ?: return
-        manager.notify(requestId, CALL_ID, callNotification(call, localOnly = !show, again = true))
-        // Answered meanwhile, off this thread: it's not put back.
-        if (requestId !in _ringing.value) manager.cancel(requestId, CALL_ID)
-    }
-
-    /** [again]: an update of the call already ringing, which goes on as it was instead of starting over. */
-    private fun callNotification(call: Ringing, localOnly: Boolean, again: Boolean = false): Notification {
-        val why = call.agent?.reason?.reason?.let { it.take(MAX_CALL_REASON) } ?: callReason(call.request is InputRequest.Approval)
-        // Over the lock screen, when it hides what notifications say, a call from the agent says only that it calls.
-        val public = if (call.agent != null) callBuilder(call, localOnly, again, agentCallReason()).build() else null
-        return callBuilder(call, localOnly, again, why)
-            .apply { public?.let(::setPublicVersion) }
-            .build()
-            // Rings on, as a call does, until it's answered, declined or rung out; else the ringtone plays once.
-            .apply { flags = flags or Notification.FLAG_INSISTENT }
-    }
-
-    private fun callBuilder(call: Ringing, localOnly: Boolean, again: Boolean, why: String): NotificationCompat.Builder {
-        val caller = Person.Builder().setName(call.title?.takeIf { it.isNotBlank() } ?: "Hermes").setImportant(true).build()
-        val answer = PendingIntent.getActivity(
-            context,
-            (ACTION_ANSWER + call.id).hashCode(),
-            answerIntent(call),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val decline = action(NotificationActionReceiver.ACTION_DECLINE_CALL, call.id) {
-            putExtra(NotificationActionReceiver.EXTRA_REQUEST_ID, call.id)
-        }
-        val screen = PendingIntent.getActivity(
-            context,
-            (ACTION_RING + call.id).hashCode(),
-            Intent(context, IncomingCallActivity::class.java)
-                .putExtra(NotificationActionReceiver.EXTRA_REQUEST_ID, call.id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        return NotificationCompat.Builder(context, CHANNEL_CALLS)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(context, R.color.notification_accent))
-            .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer))
-            .setContentText(why)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setFullScreenIntent(screen, true)
-            .setContentIntent(screen)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            // Should Herald be gone before it rings out, Android takes it down itself.
-            .setTimeoutAfter(RING_MS + RING_GRACE_MS)
-            .setLocalOnly(localOnly)
-            .setOnlyAlertOnce(again)
-    }
-
-    /** No answer within [RING_MS]: a question becomes the usual notification, and the agent hears no one picked up. */
-    private fun rangOut(id: String) {
-        val agent = _ringing.value[id]?.agent ?: return decline(id)
-        stopRinging(id)
-        agent.end(CallOutcome.NoAnswer)
-    }
-
-    /**
-     * Declined, or rung out: the call goes and the usual notification takes its place; a call from the agent is
-     * declined. On the main thread, as the notifiers that cancel requests are: an answer elsewhere can't slip in
-     * between, leaving one for nothing.
-     */
-    fun decline(requestId: String) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            main.post { decline(requestId) }
-            return
-        }
-        val call = stopRinging(requestId) ?: return
-        call.request?.let { postRequest(call.storedSessionId, call.title, it) }
-        call.agent?.end(CallOutcome.Declined)
-    }
-
-    /**
-     * Picked up on the watch: the call goes here, and the question waits quietly in case that call doesn't answer it.
-     * A call from the agent is on the line there, and the call the watch starts in its chat opens with why.
-     */
-    fun answeredOnWatch(requestId: String) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            main.post { answeredOnWatch(requestId) }
-            return
-        }
-        val call = stopRinging(requestId) ?: return
-        call.request?.let { postRequest(call.storedSessionId, call.title, it, quiet = true) }
-        call.agent?.let { agent ->
-            call.storedSessionId?.let { openers.put(it, agent.reason) }
-            agent.end(CallOutcome.Answered)
-        }
-    }
-
-    /** Declined on the watch, which already stopped ringing. */
-    fun declinedOnWatch(requestId: String) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            main.post { declinedOnWatch(requestId) }
-            return
-        }
-        val call = stopRinging(requestId) ?: return
-        call.request?.let { postRequest(call.storedSessionId, call.title, it) }
-        call.agent?.end(CallOutcome.Declined)
-    }
-
-    /**
-     * Answered: the call goes, and the chat it opens shows the question. A call from the agent is settled by the call
-     * screen once it's on the line ([dev.hermeskotlin.ui.calls.PhoneCallModel]), or not picked up after all.
-     */
-    fun answered(requestId: String) {
-        stopRinging(requestId)
-    }
-
-    /** Every watch still ringing stops too ([AlsoRings.stop]). */
-    private fun stopRinging(requestId: String): Ringing? {
-        manager.cancel(requestId, CALL_ID)
-        var call: Ringing? = null
-        _ringing.update {
-            call = it[requestId]
-            it - requestId
-        }
-        call?.let {
-            main.removeCallbacksAndMessages(it.timer)
-            alsoRings?.stop(requestId)
-        }
-        return call
-    }
-
-    /**
-     * What [call]'s Answer opens: Hermes on the line ([PhoneCallActivity]) when it talks, else its chat. A locked
-     * phone asks for its unlock on the way either way.
-     */
-    private fun answerIntent(call: Ringing): Intent {
-        // A call from the agent always talks: there's no question to open the chat on.
-        if (call.agent != null || (call.talk && call.storedSessionId != null)) {
-            return Intent(context, PhoneCallActivity::class.java)
-                .putExtra(NotificationActionReceiver.EXTRA_REQUEST_ID, call.id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        return context.packageManager.getLaunchIntentForPackage(context.packageName)!!
-            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-            .putExtra(EXTRA_ANSWERED_CALL, call.id)
-            .apply {
-                if (call.storedSessionId != null) {
-                    putExtra(EXTRA_OPEN_SESSION, call.storedSessionId).putExtra(EXTRA_OPEN_TITLE, call.title)
-                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                }
-            }
-    }
-
-    /** The call screen's Answer: the same as the notification's. */
-    fun answer(requestId: String): Intent? = _ringing.value[requestId]?.let(::answerIntent)
+    fun showOnWatch(requestId: String, want: Boolean?, by: AlsoRings) = Unit
+    fun decline(requestId: String) = Unit
+    fun answeredOnWatch(requestId: String) = Unit
+    fun declinedOnWatch(requestId: String) = Unit
+    fun answered(requestId: String) = Unit
 
     /** A finished turn, with an inline Reply that sends the next prompt to the same chat. */
     fun postReply(storedSessionId: String, title: String?, text: String, failed: Boolean) {
@@ -702,8 +406,16 @@ class ChatNotifications(
                 }
             }
         val input = RemoteInput.Builder(NotificationActionReceiver.KEY_TEXT).setLabel(str(R.string.notification_message_hermes)).build()
-        val notification = base(CHANNEL_REPLIES, storedSessionId, title)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+        val channel = if (failed) CHANNEL_EXCEPTIONS else CHANNEL_REPLIES
+        val notification = base(channel, storedSessionId, title)
+            .setCategory(if (failed) NotificationCompat.CATEGORY_ERROR else NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                publicSummary(
+                    str(R.string.app_name),
+                    if (failed) str(R.string.notification_turn_failed) else "Task completed",
+                ),
+            )
             .setContentTitle(
                 if (failed) str(R.string.notification_turn_failed) else title?.takeIf { it.isNotBlank() } ?: str(R.string.notification_hermes_replied),
             )
@@ -955,15 +667,15 @@ class ChatNotifications(
     fun cancelAttention() {
         unreadBotMessages.clear()
         unreadRoomLines.clear()
-        // A call stays: Herald starting behind its full screen isn't the user looking ([hangUp] is).
-        manager.activeNotifications.filter { it.id != WORKING_ID && it.id != VOICE_ID && it.id != READ_ALOUD_ID && it.id != CALL_ID }.forEach { manager.cancel(it.tag, it.id) }
+        manager.activeNotifications.filter { it.id != WORKING_ID && it.id != VOICE_ID && it.id != READ_ALOUD_ID }.forEach { manager.cancel(it.tag, it.id) }
     }
 
-    /** Herald is in front: every call ringing is answered by looking, and posts no notification later. */
-    fun hangUp() {
-        // A call from the agent isn't about a chat on screen: it rings on, to be answered or declined.
-        _ringing.value.filterValues { it.agent == null }.keys.forEach(::stopRinging)
-    }
+    private fun publicSummary(title: String, summary: String): Notification = NotificationCompat.Builder(context, CHANNEL_CONNECTION)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setColor(ContextCompat.getColor(context, R.color.notification_accent))
+        .setContentTitle(title)
+        .setContentText(summary)
+        .build()
 
     /** Tapping it opens Herald on [storedSessionId]'s chat, when the notification is about one. */
     private fun base(channel: String, storedSessionId: String? = null, title: String? = null) = NotificationCompat.Builder(context, channel)
@@ -1042,20 +754,8 @@ class ChatNotifications(
         private const val CHANNEL_VOICE = "voice"
         private const val CHANNEL_INBOX = "inbox"
         private const val CHANNEL_INBOX_FAILED = "inbox_failed"
-
-        /** Read by PhoneToolAccess too, to tell whether calls can ring. */
+        private const val CHANNEL_EXCEPTIONS = "exceptions_v1"
         private const val CHANNEL_CALLS = "calls"
-        private const val RING_GRACE_MS = 5_000L
-
-        /** A call from the agent's id, apart from the gateway's request ids. */
-        private const val AGENT_CALL_PREFIX = "agent-call-"
-
-        /** As much of the agent's reason as the call shows; Hermes says all of it on the line. */
-        private const val MAX_CALL_REASON = 160
-        private const val MAX_RANG = 200
-        private const val ACTION_ANSWER = "answer"
-        private const val ACTION_RING = "ring"
-        private val RING_VIBRATION = longArrayOf(0, 800, 600, 800, 600, 800, 1_600)
         private const val MAX_PREVIEW = 2_000
         private const val MAX_STACKED = 6
         private const val DEDUPE_PREFIX = 200

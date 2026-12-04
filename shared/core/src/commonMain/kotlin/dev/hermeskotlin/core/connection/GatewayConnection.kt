@@ -2,6 +2,8 @@ package dev.hermeskotlin.core.connection
 
 import dev.hermeskotlin.core.auth.AuthApi
 import dev.hermeskotlin.core.chat.InputRequest
+import dev.hermeskotlin.core.diagnostics.DiagnosticCause
+import dev.hermeskotlin.core.diagnostics.DiagnosticsLog
 import dev.hermeskotlin.core.gateway.GatewayUrl
 import dev.hermeskotlin.core.network.ApiResult
 import dev.hermeskotlin.core.rpc.GatewayCloseCodes
@@ -59,6 +61,7 @@ class GatewayConnection(
     private val scope: CoroutineScope,
     private val clock: () -> Long = { getTimeMillis() },
     private val readyTimeoutMs: Long = 15_000,
+    private val diagnostics: DiagnosticsLog? = null,
 ) {
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
@@ -118,13 +121,26 @@ class GatewayConnection(
             val ticket = when (val result = auth.mintWsTicket(gateway)) {
                 is ApiResult.Success -> result.value.ticket
                 ApiResult.SessionExpired -> {
+                    diagnostics?.record(DiagnosticCause.AuthenticationFailure, "Connection", "Dashboard session expired during WS ticket mint", connectionState = "SessionExpired")
                     _state.value = ConnectionState.SessionExpired
                     return
                 }
-                is ApiResult.Unavailable -> null.also { backoff(attempt, "Can't reach gateway: ${result.message}") }
-                ApiResult.RateLimited -> null.also { backoff(attempt, "Rate limited by gateway") }
-                is ApiResult.Failed -> null.also { backoff(attempt, result.message) }
-                ApiResult.InvalidCredentials -> null.also { backoff(attempt, "Not signed in") }
+                is ApiResult.Unavailable -> null.also {
+                    diagnostics?.record(DiagnosticCause.GatewayUnavailable, "Connection", "Gateway unreachable: ${result.message}", connectionState = "Reconnecting")
+                    backoff(attempt, "Can't reach gateway: ${result.message}")
+                }
+                ApiResult.RateLimited -> null.also {
+                    diagnostics?.record(DiagnosticCause.GatewayUnavailable, "Connection", "Rate limited by gateway", connectionState = "Reconnecting")
+                    backoff(attempt, "Rate limited by gateway")
+                }
+                is ApiResult.Failed -> null.also {
+                    diagnostics?.record(DiagnosticCause.Unknown, "Connection", "WS ticket failed: ${result.message}", connectionState = "Reconnecting")
+                    backoff(attempt, result.message)
+                }
+                ApiResult.InvalidCredentials -> null.also {
+                    diagnostics?.record(DiagnosticCause.AuthenticationFailure, "Connection", "Not signed in when minting WS ticket", connectionState = "Reconnecting")
+                    backoff(attempt, "Not signed in")
+                }
             } ?: continue
 
             var connectedAt: Long? = null
@@ -183,10 +199,23 @@ class GatewayConnection(
                         return
                     }
                 }
-                failure is HeartbeatTimeoutException -> backoff(maxOf(attempt, 1), "Gateway stopped responding")
-                failure is TimeoutCancellationException -> backoff(maxOf(attempt, 1), "Gateway never said it was ready")
-                failure is TransportClosedException -> backoff(maxOf(attempt, 1), failure.reason ?: "Connection lost")
-                else -> backoff(maxOf(attempt, 1), failure.message ?: "Connection failed")
+                failure is HeartbeatTimeoutException -> {
+                    diagnostics?.record(DiagnosticCause.WebSocketDisconnect, "Connection", "Gateway heartbeat timed out", connectionState = "Reconnecting")
+                    backoff(maxOf(attempt, 1), "Gateway stopped responding")
+                }
+                failure is TimeoutCancellationException -> {
+                    diagnostics?.record(DiagnosticCause.GatewayUnavailable, "Connection", "Gateway handshake ready timeout", connectionState = "Reconnecting")
+                    backoff(maxOf(attempt, 1), "Gateway never said it was ready")
+                }
+                failure is TransportClosedException -> {
+                    diagnostics?.record(DiagnosticCause.WebSocketDisconnect, "Connection", "WebSocket closed (code=${failure.code}, reason=${failure.reason ?: "none"})", connectionState = "Reconnecting")
+                    backoff(maxOf(attempt, 1), failure.reason ?: "Connection lost")
+                }
+                else -> {
+                    val msg = failure.message ?: "Connection failed"
+                    diagnostics?.record(DiagnosticCause.NetworkInterruption, "Connection", msg, connectionState = "Reconnecting")
+                    backoff(maxOf(attempt, 1), msg)
+                }
             }
         }
     }
@@ -208,6 +237,7 @@ class GatewayConnection(
             throw e
         }
         onConnected()
+        diagnostics?.record(DiagnosticCause.SessionRecovery, "Connection", "Connected to /api/ws (session_authority=${ready["session_authority"]})", connectionState = "Connected")
         _state.value = ConnectionState.Connected(client, ready, gateway)
         pump.await()
     }

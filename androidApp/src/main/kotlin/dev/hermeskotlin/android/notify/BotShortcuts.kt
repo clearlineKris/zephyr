@@ -16,28 +16,6 @@ import dev.hermeskotlin.core.bots.Bot
  * Opening one goes to `hermes://bot/<profile>`, the link Hermes Desktop uses for a bot.
  */
 object BotShortcuts {
-    private var callPicture: ByteArray? = null
-
-    /**
-     * Refresh the call action without replacing the bot list; pinned copies receive the same artwork. False when
-     * Android didn't take it (rate-limited, or it failed), so the caller tries again later.
-     */
-    @Synchronized
-    internal fun publishCall(context: Context, picture: ByteArray? = null): Boolean {
-        callPicture = picture
-        val info = CallShortcut.info(context, picture)
-        return runCatching {
-            ShortcutManagerCompat.updateShortcuts(context, listOf(info))
-            if (callSlots(context) == 0) return true
-            if (ShortcutManagerCompat.isRateLimitingActive(context)) return false
-            val bots = ShortcutManagerCompat.getDynamicShortcuts(context).filter { it.id.startsWith(ID_PREFIX) }.sortedBy { it.rank }
-            val extra = bots.drop(botSlots(context)).map { it.id }
-            if (extra.isNotEmpty()) ShortcutManagerCompat.removeDynamicShortcuts(context, extra)
-            ShortcutManagerCompat.addDynamicShortcuts(context, listOf(info))
-        }.getOrDefault(false)
-    }
-
-
     /**
      * Publishes [bot]'s shortcut (refreshing its name and face) and returns its id, or null when Android
      * would not take it; the bot's notification then goes out as a plain one.
@@ -72,8 +50,7 @@ object BotShortcuts {
     fun publish(context: Context, bots: List<Bot>, pictures: Map<String, ByteArray>) {
         val max = runCatching { botSlots(context) }.getOrDefault(0)
         val infos = bots.take(max).mapIndexed { rank, bot -> info(context, bot, pictures[bot.name], rank + 1) }
-        val calls = if (runCatching { callSlots(context) > 0 }.getOrDefault(false)) listOf(CallShortcut.info(context, callPicture)) else emptyList()
-        runCatching { ShortcutManagerCompat.setDynamicShortcuts(context, calls + infos) }
+        runCatching { ShortcutManagerCompat.setDynamicShortcuts(context, infos) }
         val current = bots.mapTo(HashSet()) { ID_PREFIX + it.name }
         runCatching {
             val stale = ShortcutManagerCompat.getShortcuts(context, ShortcutManagerCompat.FLAG_MATCH_CACHED or ShortcutManagerCompat.FLAG_MATCH_DYNAMIC)
@@ -94,15 +71,11 @@ object BotShortcuts {
         .setIcon(BotIcons.icon(bot, picture))
         .build()
 
-    /** How many bot shortcuts fit: Android's per-activity limit, less the fixed actions and the reserved call action. */
+    /** How many bot shortcuts fit: Android's per-activity limit, less the fixed actions. */
     private fun botSlots(context: Context): Int {
         val fixed = ShortcutManagerCompat.getShortcuts(context, ShortcutManagerCompat.FLAG_MATCH_MANIFEST).size
-        return (ShortcutManagerCompat.getMaxShortcutCountPerActivity(context) - fixed - 1).coerceIn(0, MAX_SHORTCUTS)
+        return (ShortcutManagerCompat.getMaxShortcutCountPerActivity(context) - fixed).coerceIn(0, MAX_SHORTCUTS)
     }
-
-    private fun callSlots(context: Context): Int =
-        (ShortcutManagerCompat.getMaxShortcutCountPerActivity(context) -
-            ShortcutManagerCompat.getShortcuts(context, ShortcutManagerCompat.FLAG_MATCH_MANIFEST).size).coerceAtLeast(0)
 
     private fun info(context: Context, bot: Bot, picture: ByteArray?, rank: Int): ShortcutInfoCompat =
         ShortcutInfoCompat.Builder(context, ID_PREFIX + bot.name)

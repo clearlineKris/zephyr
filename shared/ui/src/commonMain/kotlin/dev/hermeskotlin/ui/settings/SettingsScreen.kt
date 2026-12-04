@@ -36,8 +36,12 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import dev.hermeskotlin.core.diagnostics.DiagnosticsLog
+import org.koin.compose.koinInject
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
@@ -285,6 +289,8 @@ fun SettingsScreen(
     var languageOpen by rememberSaveable { mutableStateOf(LanguagePageReturn.take()) }
     var connectedDevicesOpen by remember { mutableStateOf(false) }
     var creditsOpen by remember { mutableStateOf(false) }
+    var diagnosticsOpen by remember { mutableStateOf(false) }
+    val diagnostics: DiagnosticsLog = koinInject()
     // Read again when the App icon page closes, so its row names the icon just applied.
     val appIcons = key(appIconOpen) { rememberAppIcons() }
     val language = rememberLanguageChoice()
@@ -304,6 +310,7 @@ fun SettingsScreen(
             checkOpen = true
             viewModel.runConnectionCheck()
         },
+        onOpenDiagnostics = { diagnosticsOpen = true },
         push = push,
         pushAvailable = viewModel.pushAvailable,
         pushTest = pushTest,
@@ -362,6 +369,61 @@ fun SettingsScreen(
         onDismiss = { checkOpen = false },
         onCheckAgain = viewModel::runConnectionCheck,
     )
+    DiagnosticsSheet(
+        visible = diagnosticsOpen,
+        diagnostics = diagnostics,
+        onDismiss = { diagnosticsOpen = false },
+    )
+}
+
+@Composable
+internal fun DiagnosticsSheet(
+    visible: Boolean,
+    diagnostics: DiagnosticsLog,
+    onDismiss: () -> Unit,
+) {
+    val events by diagnostics.events.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
+    BottomSheet(visible = visible, onDismiss = onDismiss) {
+        Column(
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                "Operational Diagnostics",
+                style = Theme[typography][title],
+                color = Theme[colors][text],
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                "Recent connection, session continuity, and task events (secrets redacted).",
+                style = Theme[typography][bodySmall],
+                color = Theme[colors][textTertiary],
+            )
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (events.isEmpty()) {
+                    Text("No diagnostic events recorded yet.", style = Theme[typography][bodySmall], color = Theme[colors][textTertiary])
+                } else {
+                    events.asReversed().take(50).forEach { entry ->
+                        Text(
+                            "[${entry.cause.label}] ${entry.category}: ${entry.message}",
+                            style = Theme[typography][bodySmall],
+                            color = Theme[colors][textSecondary],
+                        )
+                    }
+                }
+            }
+            InversePillButton("Copy redacted log", Lucide.Copy, {
+                clipboard.setText(AnnotatedString(diagnostics.exportText()))
+            })
+        }
+    }
 }
 
 /** "Check connection": each stage on a line down the sheet, then Check again. */
@@ -461,6 +523,7 @@ internal fun SettingsView(
     /** What the gateway is called: its given name, else its address. */
     gatewayName: String = gatewayUrl.substringAfter("://").trimEnd('/'),
     onCheckConnection: () -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
     push: PushStatus = PushStatus(),
     pushAvailable: Boolean = !isDesktop,
     pushTest: Boolean? = null,
@@ -1017,6 +1080,8 @@ internal fun SettingsView(
 
                 Section(stringResource(Res.string.settings_section_account)) {
                     ActionRow(stringResource(Res.string.common_check_connection), Lucide.Activity, onCheckConnection)
+                    Divider()
+                    ActionRow("Operational diagnostics", Lucide.FileText, onOpenDiagnostics)
                     Divider()
                     ActionRow(stringResource(Res.string.settings_switch_gateway), Lucide.ArrowLeftRight, onOpenGateways)
                     Divider()

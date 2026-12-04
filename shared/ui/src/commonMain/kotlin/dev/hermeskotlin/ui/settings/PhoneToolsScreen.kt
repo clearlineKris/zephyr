@@ -305,69 +305,7 @@ internal fun PhoneToolsView(
                             }
                         }
                     }
-                    Section(stringResource(Res.string.phone_section_calls)) {
-                        val callsMe = PhoneTool.CallMe.id in settings.phoneToolsOn
-                        val callNeeds = if (callsMe) ringsMissing() else null
-                        SwitchRow(
-                            title = stringResource(PhoneTool.CallMe.titleRes),
-                            detail = stringResource(callNeeds ?: PhoneTool.CallMe.detailRes),
-                            checked = callsMe,
-                            onCheckedChange = { onTool(PhoneTool.CallMe, it) },
-                            icon = PhoneTool.CallMe.icon,
-                        )
-                        if (callNeeds != null) {
-                            Divider()
-                            ActionRow(stringResource(Res.string.phone_allow), Lucide.ShieldCheck, onAllowRings)
-                        }
-                        Divider()
-                        val needs = if (settings.phoneRings) ringsMissing() else null
-                        SwitchRow(
-                            title = stringResource(Res.string.phone_rings_title),
-                            detail = stringResource(needs ?: Res.string.phone_rings_detail),
-                            checked = settings.phoneRings,
-                            onCheckedChange = onRings,
-                            icon = Lucide.PhoneIncoming,
-                        )
-                        if (needs != null) {
-                            Divider()
-                            ActionRow(stringResource(Res.string.phone_allow), Lucide.ShieldCheck, onAllowRings)
-                        }
-                        if (settings.phoneRings) {
-                            Divider()
-                            SwitchRow(
-                                title = stringResource(Res.string.phone_rings_talk_title),
-                                detail = stringResource(Res.string.phone_rings_talk_detail),
-                                checked = settings.phoneRingsTalk,
-                                onCheckedChange = onRingsTalk,
-                                icon = Lucide.AudioLines,
-                            )
-                        }
-                        if (settings.phoneRings || callsMe) {
-                            Divider()
-                            SwitchRow(
-                                title = stringResource(Res.string.phone_watch_rings_title),
-                                detail = stringResource(Res.string.phone_watch_rings_detail),
-                                checked = settings.watchRings,
-                                onCheckedChange = onWatchRings,
-                                icon = Lucide.Watch,
-                            )
-                            Divider()
-                            SwitchRow(
-                                title = stringResource(Res.string.phone_quiet_title),
-                                detail = quietHoursDetail(settings),
-                                checked = settings.quietHours,
-                                onCheckedChange = onQuietHours,
-                                icon = Lucide.Moon,
-                            )
-                            if (settings.quietHours) {
-                                Divider()
-                                TimeRow(stringResource(Res.string.phone_quiet_starts), settings.quietFrom) { picking = true }
-                                Divider()
-                                TimeRow(stringResource(Res.string.phone_quiet_ends), settings.quietUntil) { picking = false }
-                            }
-                        }
-                    }
-                    // Only once the gateway knows this phone: the list is the gateway's.
+                    // Only once the gateway knows this phone: the list is the gateway's. (Phone-call settings removed per ZPH-002.)
                     if (status.state == State.On && phones.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Section(stringResource(Res.string.phone_section_phones)) {

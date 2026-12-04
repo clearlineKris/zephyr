@@ -2,10 +2,29 @@
 
 <img src="docs/logo.svg" alt="" width="96" height="96">
 
-# Kyllene
+# Zephyr
 
-**A free, open-source Android app for [Hermes Agent](https://github.com/NousResearch/hermes-agent).**
-Chat with your own Hermes agent, approve what it wants to do, and follow its work from your Android phone, Wear OS or Pebble watch.
+**A reliable, persistent, open-source Android & Kotlin Multiplatform client for [Hermes Agent](https://github.com/NousResearch/hermes-agent).**
+Independent fork of [Giton22/kyllene](https://github.com/Giton22/kyllene), focused on session continuity, contextual notifications, authorization integrity (`Capability ≠ Authorization`), operational diagnostics, and model-agnostic connection resilience.
+
+[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat&logo=android&logoColor=white)](#install)
+[![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-7F52FF?style=flat&logo=kotlin&logoColor=white)](#development)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
+
+</div>
+
+## Zephyr Architectural Pillars
+
+- **Session Continuity (`ZPH-001`):** Preserves active session IDs across backgrounding and reconnects via `/api/ws`, `session.resume`, `session.events.since`, and automatic unsettled-prompt reconciliation without duplicate submissions.
+- **No Telephony / Phone Calls (`ZPH-002`):** Removes incoming-call simulation, full-screen call intents (`USE_FULL_SCREEN_INTENT`), `CHANNEL_CALLS`, and `phone_call_me`, while preserving dictation, TTS (`ReadAloudService`), and conversational voice chat.
+- **Modernized Notifications (`ZPH-003`):** Organizes alerts into **Activity**, **Attention**, **Completion**, **Exception**, and **Scheduled** classes with lock-screen privacy by default (`VISIBILITY_PRIVATE`).
+- **Authorization Integrity (`ZPH-004`):** Enforces explicit approval vs. proposed-action boundaries and prevents stale or duplicate approval replay.
+- **Model-Agnostic Resilience (`ZPH-005`) & Operational Diagnostics (`ZPH-006`):** Tolerates extended reasoning silence (e.g., NVIDIA-hosted Kimi / DeepSeek) and exposes an in-app **Operational Diagnostics** viewer with secret-redacted log export.
+
+## Upstream Attribution & License
+
+Zephyr is released under the [MIT License](LICENSE) and is forked from **[Giton22/kyllene](https://github.com/Giton22/kyllene)**.
+The Android `applicationId` (`dev.herald.android` / `dev.herald.android.dev`) is currently preserved for upgrade, Wear OS Data Layer, and OAuth redirect-URI compatibility.
 
 Website: **[kyllene.app](https://kyllene.app)**
 

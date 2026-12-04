@@ -21,6 +21,9 @@ class RequestAnswers(
     private val connection: GatewayConnection,
     private val notifications: ChatNotifications,
 ) {
+    private val resolved = LinkedHashSet<String>()
+    private val resolvedLock = Any()
+
     enum class Outcome {
         Answered,
 
@@ -34,8 +37,14 @@ class RequestAnswers(
         NotConnected,
     }
 
-    /** Gives request [requestId] the answer [result] makes of it; its notification goes once it's answered or gone. */
+    /** Gives request [requestId] the answer [result] makes of it; prevents stale/duplicate replay (ZPH-003, ZPH-004). */
     suspend fun answer(requestId: String, result: (InputRequest) -> JsonObject?): Outcome {
+        synchronized(resolvedLock) {
+            if (requestId in resolved) {
+                notifications.cancelRequest(requestId)
+                return Outcome.Gone
+            }
+        }
         // The open chat's, else the watch's chat's.
         val session = listOfNotNull(host.session.value, relay.session.value)
             .firstOrNull { chat -> chat.state.value.inputRequests.any { it.id == requestId } }
@@ -51,6 +60,7 @@ class RequestAnswers(
             if (InputRequest.pendingControlRefusal(watched, answer) != null) return Outcome.Refused
             awaitConnection()
             if (!watcher.answer(requestId, answer)) return Outcome.NotConnected
+            markResolved(requestId)
             notifications.cancelRequest(requestId)
             return Outcome.Answered
         }
@@ -58,8 +68,19 @@ class RequestAnswers(
             ?: return Outcome.Refused
         awaitConnection()
         if (!session.answer(request, answer)) return Outcome.NotConnected
+        markResolved(requestId)
         notifications.cancelRequest(requestId)
         return Outcome.Answered
+    }
+
+    private fun markResolved(requestId: String) {
+        synchronized(resolvedLock) {
+            resolved.add(requestId)
+            if (resolved.size > 200) {
+                val first = resolved.iterator().next()
+                resolved.remove(first)
+            }
+        }
     }
 
     /** After a while in the background the socket may be down; give it one quick chance to come back. */

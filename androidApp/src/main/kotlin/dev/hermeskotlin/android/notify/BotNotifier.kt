@@ -125,12 +125,8 @@ class BotNotifier(
             var pictureSettled = false
             // Shortcut updates count against Android's rate limit in the background, which bot notifications need:
             // only a change publishes, and a refused one is tried again at the next.
-            var callShortcut: Pair<String?, ByteArray?>? = null
             val watchDisplay = dev.hermeskotlin.android.wear.CallDisplayPublisher(context)
             suspend fun show(url: String?, target: CallTarget?, pictureKnown: Boolean) = withContext(Dispatchers.IO) {
-                if (callShortcut?.let { it.first == url && it.second === callPicture } != true) {
-                    callShortcut = if (BotShortcuts.publishCall(context, callPicture)) url to callPicture else null
-                }
                 watchDisplay.publish(url, target, callPicture, pictureKnown)
             }
             // Connected or not is all that counts here: every other state change would publish again for nothing.

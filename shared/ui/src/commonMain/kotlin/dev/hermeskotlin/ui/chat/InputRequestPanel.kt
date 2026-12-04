@@ -497,6 +497,8 @@ private fun ApprovalContent(
     }
     val ready = connected && armed
 
+    val introText = approvalIntro(request)?.let { approvalIntroText(it) }
+    val subtitle = listOfNotNull("Proposed action · Explicit authorization required", introText).joinToString(" — ")
     Header(
         Lucide.ShieldAlert,
         Theme[colors][warning],
@@ -504,7 +506,7 @@ private fun ApprovalContent(
         stringResource(Res.string.chat_approval_title),
         more,
         onStop,
-        subtitle = approvalIntro(request)?.let { approvalIntroText(it) },
+        subtitle = subtitle,
         onMinimize = onMinimize,
     )
     if (request.command.isNotBlank()) CommandBlock(request.command)

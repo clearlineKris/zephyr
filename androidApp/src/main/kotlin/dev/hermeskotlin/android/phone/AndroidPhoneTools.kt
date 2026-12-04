@@ -45,7 +45,6 @@ class AndroidPhoneTools(
     private val calendar = CalendarTool(context, confirmations)
     private val contacts = ContactsTool(context)
     private val health = HealthTool(context)
-    private val callMe = CallMeTool(notifications, chats)
     private val showUi = ShowUiTool(context, screens, chats, host, connection)
 
     override suspend fun run(tool: PhoneTool, args: JsonObject, session: String, origin: JsonRpcClient?): JsonElement =
@@ -67,7 +66,7 @@ class AndroidPhoneTools(
             PhoneTool.Calendar -> calendar.run(args)
             PhoneTool.Contacts -> contacts.run(args)
             PhoneTool.Health -> health.run(args)
-            PhoneTool.CallMe -> callMe.run(args, session)
+            PhoneTool.CallMe -> throw PhoneToolException("Phone call functionality has been removed in Zephyr.")
             PhoneTool.ShowUi -> throw PhoneToolException(AgentScreens.NOT_SHOWN)
         }
     }

@@ -3,12 +3,17 @@ package dev.hermeskotlin.android.wear
 import android.content.Context
 import dev.hermeskotlin.android.R
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
+import androidx.core.graphics.createBitmap
 import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
-import dev.hermeskotlin.android.notify.CallShortcut
 import dev.hermeskotlin.core.settings.CallTarget
 import dev.hermeskotlin.wearlink.CallDisplay
 import dev.hermeskotlin.wearlink.WearJson
@@ -24,7 +29,7 @@ internal class CallDisplayPublisher(private val context: Context) {
 
     suspend fun publish(gateway: String?, target: CallTarget?, picture: ByteArray?,
         pictureKnown: Boolean = picture != null || target?.profile == null) {
-        val bitmap = target?.profile?.let { CallShortcut.pictureBitmap(context, picture) }
+        val bitmap = target?.profile?.let { decodeWatchAvatar(picture) }
         // JPEG, the artwork being opaque: a photograph as lossless PNG would often be over the watch's limit.
         val bytes = bitmap?.let {
             try {
@@ -71,6 +76,26 @@ internal class CallDisplayPublisher(private val context: Context) {
         } catch (_: Exception) {
             // The next observed settings/connection refresh retries this revision.
         }
+    }
+
+    private fun decodeWatchAvatar(picture: ByteArray?): Bitmap? {
+        val photo = picture?.let {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(it, 0, it.size, options)
+            options.inSampleSize = (maxOf(options.outWidth, options.outHeight) / 216).coerceAtLeast(1)
+            options.inJustDecodeBounds = false
+            BitmapFactory.decodeByteArray(it, 0, it.size, options)
+        } ?: return null
+        val bitmap = createBitmap(216, 216)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(24, 24, 27))
+        val side = minOf(photo.width, photo.height)
+        val left = (photo.width - side) / 2
+        val top = (photo.height - side) / 2
+        canvas.drawBitmap(photo, android.graphics.Rect(left, top, left + side, top + side),
+            RectF(43f, 43f, 173f, 173f), Paint(Paint.FILTER_BITMAP_FLAG))
+        photo.recycle()
+        return bitmap
     }
 
     private companion object {
