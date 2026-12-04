@@ -77,6 +77,7 @@ import dev.hermeskotlin.core.models.starKey
 import dev.hermeskotlin.core.models.toggleStar
 import dev.hermeskotlin.core.models.withRecent
 import dev.hermeskotlin.core.settings.AppSettings
+import dev.hermeskotlin.core.settings.ModelPreset
 import dev.hermeskotlin.core.settings.SettingsStore
 import dev.hermeskotlin.designsystem.StarFilled
 import dev.hermeskotlin.designsystem.accent
@@ -241,6 +242,66 @@ internal fun ModelSheet(
                 color = Theme[colors][textSecondary],
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             )
+        }
+        if (!modelOnly) {
+            val presets = LocalAppSettings.current.modelPresets
+            val currentEffort = state.effort(selection.option)
+            val currentFast = state.fastShown(selection.option)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                presets.forEach { preset ->
+                    val active = selection.model == preset.modelId && (selection.provider == null || selection.provider == preset.provider)
+                    Chip(
+                        selected = active,
+                        onClick = {
+                            val match = picker.catalog?.find(preset.provider, preset.modelId)
+                                ?: ModelOption(id = preset.modelId, provider = preset.provider, reasoning = preset.reasoningEffort != null, fast = preset.fast == true)
+                            picked = match
+                            onSelectModel(match)
+                            preset.reasoningEffort?.let { ReasoningEffort.fromWire(it)?.let(onSelectEffort) }
+                            preset.fast?.let(onFast)
+                        },
+                        modifier = Modifier.combinedClickable(
+                            onClick = {
+                                val match = picker.catalog?.find(preset.provider, preset.modelId)
+                                    ?: ModelOption(id = preset.modelId, provider = preset.provider, reasoning = preset.reasoningEffort != null, fast = preset.fast == true)
+                                picked = match
+                                onSelectModel(match)
+                                preset.reasoningEffort?.let { ReasoningEffort.fromWire(it)?.let(onSelectEffort) }
+                                preset.fast?.let(onFast)
+                            },
+                            onLongClick = {
+                                onSettings { s -> s.copy(modelPresets = s.modelPresets.filterNot { it.id == preset.id }) }
+                            },
+                        ),
+                    ) {
+                        Text(preset.label, style = Theme[typography][caption], maxLines = 1)
+                    }
+                }
+                val curModel = selection.model
+                val curProvider = selection.provider
+                if (curModel != null && curProvider != null) {
+                    Chip(
+                        selected = false,
+                        onClick = {
+                            val shortName = displayModelName(curModel).take(18)
+                            val effortTag = currentEffort?.wire?.replaceFirstChar { it.uppercaseChar() }
+                            val label = listOfNotNull(shortName, effortTag, if (currentFast) "Fast" else null).joinToString(" · ")
+                            val id = "${curProvider}/${curModel}/${currentEffort?.wire.orEmpty()}/$currentFast"
+                            val newPreset = ModelPreset(id, label, curProvider, curModel, currentEffort?.wire, currentFast)
+                            onSettings { s -> s.copy(modelPresets = (s.modelPresets.filterNot { it.id == id } + newPreset).takeLast(12)) }
+                        },
+                    ) {
+                        Text("+ Save preset", style = Theme[typography][caption], maxLines = 1)
+                    }
+                }
+            }
         }
         val saveLine = if (picker.saving) stringResource(Res.string.chat_model_saving) else picker.saveError
         saveLine?.let {

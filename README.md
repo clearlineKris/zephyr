@@ -2,7 +2,7 @@
 
 <img src="docs/logo.svg" alt="" width="96" height="96">
 
-# Zephyr
+# Liminal
 
 **A reliable, persistent, open-source Android & Kotlin Multiplatform client for [Hermes Agent](https://github.com/NousResearch/hermes-agent).**
 Independent fork of [Giton22/kyllene](https://github.com/Giton22/kyllene), focused on session continuity, contextual notifications, authorization integrity (`Capability ≠ Authorization`), operational diagnostics, and model-agnostic connection resilience.
@@ -13,7 +13,7 @@ Independent fork of [Giton22/kyllene](https://github.com/Giton22/kyllene), focus
 
 </div>
 
-## Zephyr Architectural Pillars
+## Liminal Architectural Pillars
 
 - **Session Continuity (`ZPH-001`):** Preserves active session IDs across backgrounding and reconnects via `/api/ws`, `session.resume`, `session.events.since`, and automatic unsettled-prompt reconciliation without duplicate submissions.
 - **No Telephony / Phone Calls (`ZPH-002`):** Removes incoming-call simulation, full-screen call intents (`USE_FULL_SCREEN_INTENT`), `CHANNEL_CALLS`, and `phone_call_me`, while preserving dictation, TTS (`ReadAloudService`), and conversational voice chat.
@@ -23,7 +23,7 @@ Independent fork of [Giton22/kyllene](https://github.com/Giton22/kyllene), focus
 
 ## Upstream Attribution & License
 
-Zephyr is released under the [MIT License](LICENSE) and is forked from **[Giton22/kyllene](https://github.com/Giton22/kyllene)**.
+Liminal is released under the [MIT License](LICENSE) and is forked from **[Giton22/kyllene](https://github.com/Giton22/kyllene)**.
 The Android `applicationId` (`dev.herald.android` / `dev.herald.android.dev`) is currently preserved for upgrade, Wear OS Data Layer, and OAuth redirect-URI compatibility.
 
 Website: **[kyllene.app](https://kyllene.app)**

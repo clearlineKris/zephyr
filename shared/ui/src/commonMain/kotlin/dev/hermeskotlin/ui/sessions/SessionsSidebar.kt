@@ -2,6 +2,11 @@ package dev.hermeskotlin.ui.sessions
 
 import dev.hermeskotlin.designsystem.components.Tooltip
 import dev.hermeskotlin.designsystem.components.handCursor
+import com.composables.icons.lucide.Zap
+import dev.hermeskotlin.core.chat.ChatLinks
+import dev.hermeskotlin.core.chat.ComposeDraft
+import dev.hermeskotlin.ui.chat.QuickComposeSheet
+import org.koin.core.context.GlobalContext
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -937,6 +942,23 @@ fun SessionsSidebar(
                     SupportBanner(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
                     UpdateBanner(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
                 }
+                var quickComposeOpen by remember { mutableStateOf(false) }
+                NavTile(
+                    NavLink(Lucide.Zap, "Quick Compose") { quickComposeOpen = true },
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                )
+                QuickComposeSheet(
+                    visible = quickComposeOpen,
+                    onDismiss = { quickComposeOpen = false },
+                    onDispatchToChat = { text ->
+                        val chatLinks = runCatching { GlobalContext.getOrNull()?.getOrNull<ChatLinks>() }.getOrNull()
+                        if (chatLinks != null) {
+                            chatLinks.newChat(ComposeDraft(text = text))
+                        } else {
+                            onNewChat(state.project)
+                        }
+                    },
+                )
                 // A desktop starts a chat from the top of its sidebar, as desktop chat apps do; the footer
                 // keeps the account. A phone keeps navigation and New chat in the bottom thumb dock.
                 if (isDesktop) {

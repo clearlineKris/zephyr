@@ -464,6 +464,13 @@ private fun JobsList(
                     contentPadding = PaddingValues(start = start, end = end, bottom = PageFoot),
                     verticalArrangement = Arrangement.spacedBy(if (isDesktop) 6.dp else 8.dp),
                 ) {
+                    item(key = "liminal-calendar-strip") {
+                        LiminalCalendarStrip(
+                            jobs = state.jobs,
+                            onSelectJob = { id -> leaveEditor { actions.openJob(id) } },
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
                     items(state.jobs, key = { it.id }) { item ->
                         // The job page's own actions, from a right-click on the desktop: each opens the job and
                         // acts on it there, so what it did (a run started, the delete to confirm) is in sight.

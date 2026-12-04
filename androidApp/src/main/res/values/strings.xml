@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Zephyr</string>
+    <string name="app_name" translatable="false">Liminal</string>
     <string name="shortcut_new_chat">New chat</string>
     <string name="shortcut_voice_short">Dictate</string>
     <string name="shortcut_voice">New chat with voice</string>
 
 
     <!-- App lock and links -->
-    <string name="app_lock_prompt_title">Unlock Zephyr</string>
+    <string name="app_lock_prompt_title">Unlock Liminal</string>
     <string name="link_no_app">No app on this phone can open that link.</string>
 
     <!-- Notification channels, as Settings › Notifications lists them -->
     <string name="channel_connection_name">Background connection</string>
-    <string name="channel_connection_description">Shown while Zephyr stays connected in the background, or works on a turn.</string>
+    <string name="channel_connection_description">Shown while Liminal stays connected in the background, or works on a turn.</string>
     <string name="channel_requests_name">Approvals and questions</string>
     <string name="channel_requests_description">The agent is waiting on you.</string>
     <string name="channel_replies_name">Finished replies</string>
@@ -30,7 +30,7 @@
     <string name="channel_phone_tools_name">Phone tools</string>
     <string name="channel_phone_tools_description">When the agent wants to change something on this phone</string>
 
-    <!-- The ongoing notification while Zephyr stays connected -->
+    <!-- The ongoing notification while Liminal stays connected -->
     <string name="notification_connected">Connected to Hermes</string>
     <string name="notification_reconnecting">Reconnecting to Hermes…</string>
     <string name="notification_push_anywhere">Bot messages reach you through Notifications anywhere</string>
@@ -89,11 +89,11 @@
 
     <!-- An answer from the shade that couldn't be delivered -->
     <string name="notification_send_failed">Couldn’t send</string>
-    <string name="notification_bot_send_failed">Couldn’t send it. Open Zephyr to try again.</string>
-    <string name="notification_chat_closed">That chat isn’t open anymore. Open Zephyr to reply.</string>
-    <string name="notification_reply_send_failed">Couldn’t send it. Open Zephyr to send it again.</string>
-    <string name="notification_reply_open_app">Open Zephyr to send it again.</string>
-    <string name="notification_answer_not_connected">Not connected to the gateway. Open Zephyr to answer.</string>
+    <string name="notification_bot_send_failed">Couldn’t send it. Open Liminal to try again.</string>
+    <string name="notification_chat_closed">That chat isn’t open anymore. Open Liminal to reply.</string>
+    <string name="notification_reply_send_failed">Couldn’t send it. Open Liminal to send it again.</string>
+    <string name="notification_reply_open_app">Open Liminal to send it again.</string>
+    <string name="notification_answer_not_connected">Not connected to the gateway. Open Liminal to answer.</string>
 
     <!-- Calls -->
 
@@ -194,19 +194,19 @@
     <string name="phone_place_chat">\"%1$s\"</string>
     <string name="phone_place_this_chat">this chat</string>
     <!-- %1$s: the place; %2$s: where; %3$d: radius in metres; %4$s: the chat; %5$s: the message -->
-    <string name="phone_place_add_arrive">When you arrive at %1$s (%2$s, %3$d m), Zephyr sends this to %4$s as you: %5$s</string>
-    <string name="phone_place_add_leave">When you leave %1$s (%2$s, %3$d m), Zephyr sends this to %4$s as you: %5$s</string>
+    <string name="phone_place_add_arrive">When you arrive at %1$s (%2$s, %3$d m), Liminal sends this to %4$s as you: %5$s</string>
+    <string name="phone_place_add_leave">When you leave %1$s (%2$s, %3$d m), Liminal sends this to %4$s as you: %5$s</string>
     <string name="phone_place_arrived">Arrived at %1$s</string>
     <string name="phone_place_left">Left %1$s</string>
     <string name="phone_place_the_chat">the chat</string>
     <!-- %1$s: the chat; %2$s: the message -->
     <string name="phone_place_sent">Sent to %1$s: %2$s</string>
     <!-- %2$s: why, such as phone_place_no_reach -->
-    <string name="phone_place_not_sent">Couldn’t send it to %1$s: %2$s. Open Zephyr to send it yourself.</string>
+    <string name="phone_place_not_sent">Couldn’t send it to %1$s: %2$s. Open Liminal to send it yourself.</string>
     <string name="phone_place_no_answer">the gateway didn’t answer in time</string>
-    <string name="phone_place_other_gateway">Zephyr is signed in to another gateway now</string>
+    <string name="phone_place_other_gateway">Liminal is signed in to another gateway now</string>
     <string name="phone_place_not_accepted">it wasn’t accepted</string>
-    <string name="phone_place_no_reach">Zephyr couldn’t reach the gateway</string>
+    <string name="phone_place_no_reach">Liminal couldn’t reach the gateway</string>
     <string name="phone_place_refused">the gateway refused it</string>
     <string name="channel_live_update_name">Live updates</string>
     <string name="notification_live_idle">Idle</string>
