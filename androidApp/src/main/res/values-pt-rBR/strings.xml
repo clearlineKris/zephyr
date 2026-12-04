@@ -3,8 +3,7 @@
     <string name="shortcut_new_chat">Nova conversa</string>
     <string name="shortcut_voice_short">Ditar</string>
     <string name="shortcut_voice">Nova conversa por voz</string>
-    <string name="shortcut_voice_chat">Ligar para Hermes</string>
-    <string name="shortcut_voice_chat_moved">“Ligar para Hermes” mudou de lugar. Toque e segure o ícone do app e fixe de novo.</string>
+
 
     <string name="app_lock_prompt_title">Desbloquear o Kyllene</string>
     <string name="link_no_app">Nenhum app deste telefone consegue abrir esse link.</string>
@@ -23,8 +22,8 @@
     <string name="channel_inbox_failed_description">Uma execução de tarefa agendada falhou.</string>
     <string name="channel_voice_name">Conversa por voz</string>
     <string name="channel_voice_description">Aparece enquanto um chat de voz ou uma resposta lida em voz alta continua com a tela apagada ou outro app aberto.</string>
-    <string name="channel_calls_name">Chamadas para responder</string>
-    <string name="channel_calls_description">Uma aprovação ou pergunta toca como uma chamada (Configurações → Ferramentas do telefone → Chamadas).</string>
+
+
     <string name="channel_phone_tools_name">Ferramentas do telefone</string>
     <string name="channel_phone_tools_description">Quando o agente quer mudar algo neste telefone</string>
 
@@ -86,7 +85,6 @@
     <string name="notification_reply_open_app">Abra o Kyllene para enviar de novo.</string>
     <string name="notification_answer_not_connected">Sem conexão com o Gateway. Abra o Kyllene para responder.</string>
 
-    <string name="call_needs_microphone">O Kyllene precisa do microfone para chamadas. A pergunta está na conversa.</string>
     <string name="call_new_session">Nova sessão</string>
 
     <string name="phone_allow">Permitir</string>

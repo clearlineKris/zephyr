@@ -3,8 +3,7 @@
     <string name="shortcut_new_chat">新对话</string>
     <string name="shortcut_voice_short">听写</string>
     <string name="shortcut_voice">语音新对话</string>
-    <string name="shortcut_voice_chat">呼叫 Hermes</string>
-    <string name="shortcut_voice_chat_moved">“呼叫 Hermes”已移动位置。长按应用图标，重新固定它。</string>
+
 
     <string name="app_lock_prompt_title">解锁 Kyllene</string>
     <string name="link_no_app">这部手机上没有应用能打开该链接。</string>
@@ -23,8 +22,8 @@
     <string name="channel_inbox_failed_description">定时任务的一次运行失败了。</string>
     <string name="channel_voice_name">语音对话</string>
     <string name="channel_voice_description">在屏幕关闭或其他应用位于前台时，语音对话或朗读回复仍在进行时显示。</string>
-    <string name="channel_calls_name">需要回答的来电</string>
-    <string name="channel_calls_description">批准请求或问题会像来电一样响铃（设置 → 手机工具 → 通话）。</string>
+
+
     <string name="channel_phone_tools_name">手机工具</string>
     <string name="channel_phone_tools_description">智能体想要更改这部手机上的设置时</string>
 
@@ -84,7 +83,6 @@
     <string name="notification_reply_open_app">打开 Kyllene 重新发送。</string>
     <string name="notification_answer_not_connected">未连接到网关。打开 Kyllene 来回答。</string>
 
-    <string name="call_needs_microphone">Kyllene 需要麦克风才能通话。问题在对话里。</string>
     <string name="call_new_session">新会话</string>
 
     <string name="phone_allow">允许</string>

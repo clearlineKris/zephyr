@@ -3,8 +3,7 @@
     <string name="shortcut_new_chat">Új csevegés</string>
     <string name="shortcut_voice_short">Diktálás</string>
     <string name="shortcut_voice">Új csevegés hanggal</string>
-    <string name="shortcut_voice_chat">Hermes hívása</string>
-    <string name="shortcut_voice_chat_moved">A „Hermes hívása” máshova került. Tartsd lenyomva az alkalmazás ikonját, és rögzítsd újra.</string>
+
 
     <string name="app_lock_prompt_title">Kyllene feloldása</string>
     <string name="link_no_app">Ezen a telefonon egyik alkalmazás sem tudja megnyitni ezt a linket.</string>
@@ -23,8 +22,8 @@
     <string name="channel_inbox_failed_description">Egy ütemezett feladat futása sikertelen volt.</string>
     <string name="channel_voice_name">Hangos csevegés</string>
     <string name="channel_voice_description">Addig látszik, amíg egy hangos csevegés vagy egy felolvasott válasz kikapcsolt képernyővel vagy másik alkalmazás mellett is folytatódik.</string>
-    <string name="channel_calls_name">Válaszra váró hívások</string>
-    <string name="channel_calls_description">Egy jóváhagyás vagy kérdés hívásként csörög (Beállítások → Telefonos eszközök → Hívások).</string>
+
+
     <string name="channel_phone_tools_name">Telefonos eszközök</string>
     <string name="channel_phone_tools_description">Amikor az ügynök módosítani szeretne valamit ezen a telefonon</string>
 
@@ -85,7 +84,6 @@
     <string name="notification_reply_open_app">Nyisd meg a Kyllene-t, és küldd el újra.</string>
     <string name="notification_answer_not_connected">Nincs kapcsolat a Gateway-jel. Nyisd meg a Kyllene-t a válaszhoz.</string>
 
-    <string name="call_needs_microphone">A Kyllene-nek mikrofon kell a hívásokhoz. A kérdés a csevegésben van.</string>
     <string name="call_new_session">Új munkamenet</string>
 
     <string name="phone_allow">Engedélyezés</string>

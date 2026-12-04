@@ -4,8 +4,7 @@
     <string name="shortcut_new_chat">New chat</string>
     <string name="shortcut_voice_short">Dictate</string>
     <string name="shortcut_voice">New chat with voice</string>
-    <string name="shortcut_voice_chat">Call Hermes</string>
-    <string name="shortcut_voice_chat_moved">Call Hermes moved. Hold the app icon and pin it again.</string>
+
 
     <!-- App lock and links -->
     <string name="app_lock_prompt_title">Unlock Zephyr</string>
@@ -26,8 +25,8 @@
     <string name="channel_inbox_failed_description">A scheduled job’s run failed.</string>
     <string name="channel_voice_name">Voice chat</string>
     <string name="channel_voice_description">Shown while a voice chat or a reply read aloud goes on with the screen off or another app open.</string>
-    <string name="channel_calls_name">Calls for an answer</string>
-    <string name="channel_calls_description">An approval or a question rings like a call (Settings → Phone tools → Calls).</string>
+
+
     <string name="channel_phone_tools_name">Phone tools</string>
     <string name="channel_phone_tools_description">When the agent wants to change something on this phone</string>
 
@@ -97,7 +96,7 @@
     <string name="notification_answer_not_connected">Not connected to the gateway. Open Zephyr to answer.</string>
 
     <!-- Calls -->
-    <string name="call_needs_microphone">Zephyr needs the microphone for calls. The question is in the chat.</string>
+
     <string name="call_new_session">New session</string>
 
     <!-- Phone tools: what the agent asks to do, before it happens -->

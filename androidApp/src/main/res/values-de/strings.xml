@@ -3,8 +3,7 @@
     <string name="shortcut_new_chat">Neuer Chat</string>
     <string name="shortcut_voice_short">Diktieren</string>
     <string name="shortcut_voice">Neuer Chat per Sprache</string>
-    <string name="shortcut_voice_chat">Hermes anrufen</string>
-    <string name="shortcut_voice_chat_moved">„Hermes anrufen“ ist umgezogen. Halte das App-Symbol gedrückt und hefte es neu an.</string>
+
 
     <string name="app_lock_prompt_title">Kyllene entsperren</string>
     <string name="link_no_app">Keine App auf diesem Telefon kann diesen Link öffnen.</string>
@@ -23,8 +22,8 @@
     <string name="channel_inbox_failed_description">Ein Lauf eines geplanten Jobs ist fehlgeschlagen.</string>
     <string name="channel_voice_name">Sprachchat</string>
     <string name="channel_voice_description">Wird angezeigt, solange ein Sprachchat oder eine vorgelesene Antwort bei ausgeschaltetem Bildschirm oder mit einer anderen App im Vordergrund weiterläuft.</string>
-    <string name="channel_calls_name">Anrufe für eine Antwort</string>
-    <string name="channel_calls_description">Eine Freigabe oder eine Frage klingelt wie ein Anruf (Einstellungen → Telefon-Tools → Anrufe).</string>
+
+
     <string name="channel_phone_tools_name">Telefon-Tools</string>
     <string name="channel_phone_tools_description">Wenn der Agent etwas an diesem Telefon ändern möchte</string>
 
@@ -85,7 +84,6 @@
     <string name="notification_reply_open_app">Öffne Kyllene, um es erneut zu senden.</string>
     <string name="notification_answer_not_connected">Nicht mit dem Gateway verbunden. Öffne Kyllene, um zu antworten.</string>
 
-    <string name="call_needs_microphone">Kyllene braucht für Anrufe das Mikrofon. Die Frage steht im Chat.</string>
     <string name="call_new_session">Neue Sitzung</string>
 
     <string name="phone_allow">Erlauben</string>
