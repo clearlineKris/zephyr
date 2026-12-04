@@ -62,9 +62,9 @@ internal fun LiminalCalendarStrip(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(Theme[radii][radiusMedium])
+            .clip(RoundedCornerShape(Theme[radii][radiusMedium]))
             .background(Theme[colors][surface])
-            .border(1.dp, Theme[colors][stroke], Theme[radii][radiusMedium])
+            .border(1.dp, Theme[colors][stroke], RoundedCornerShape(Theme[radii][radiusMedium]))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -95,12 +95,12 @@ internal fun LiminalCalendarStrip(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(Theme[radii][radiusSmall])
+                        .clip(RoundedCornerShape(Theme[radii][radiusSmall]))
                         .background(if (selected) Theme[colors][accentSoft] else Theme[colors][surface2])
                         .border(
                             width = if (selected) 1.dp else 0.dp,
                             color = if (selected) Theme[colors][accent] else Color.Transparent,
-                            shape = Theme[radii][radiusSmall],
+                            shape = RoundedCornerShape(Theme[radii][radiusSmall]),
                         )
                         .clickable { selectedDay = idx }
                         .padding(vertical = 8.dp),
@@ -128,7 +128,7 @@ internal fun LiminalCalendarStrip(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(Theme[radii][radiusSmall])
+                            .clip(RoundedCornerShape(Theme[radii][radiusSmall]))
                             .background(Theme[colors][surface2])
                             .clickable { onSelectJob(job.id) }
                             .padding(horizontal = 10.dp, vertical = 6.dp),

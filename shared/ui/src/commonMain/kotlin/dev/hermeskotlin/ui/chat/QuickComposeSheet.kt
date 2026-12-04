@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -161,9 +162,9 @@ internal fun QuickComposeSheet(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(Theme[radii][radiusSmall])
+                                .clip(RoundedCornerShape(Theme[radii][radiusSmall]))
                                 .background(Theme[colors][surface2])
-                                .border(1.dp, Theme[colors][stroke], Theme[radii][radiusSmall])
+                                .border(1.dp, Theme[colors][stroke], RoundedCornerShape(Theme[radii][radiusSmall]))
                                 .clickable {
                                     onDismiss()
                                     onDispatchToChat("[${cap.realm}] ${cap.text}")
