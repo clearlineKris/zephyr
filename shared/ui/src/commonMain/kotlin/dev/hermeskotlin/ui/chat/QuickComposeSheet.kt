@@ -56,7 +56,7 @@ import dev.hermeskotlin.designsystem.textTertiary
 import dev.hermeskotlin.designsystem.title
 import dev.hermeskotlin.designsystem.typography
 import dev.hermeskotlin.ui.LocalAppSettings
-import io.ktor.util.date.getTimeMillis
+import kotlin.time.Clock
 
 private val STRL_REALMS = listOf("TVK", "68L", "P95", "KMX")
 
@@ -103,9 +103,7 @@ internal fun QuickComposeSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 STRL_REALMS.forEach { tag ->
-                    Chip(selected = realm == tag, onClick = { realm = tag }) {
-                        Text(tag, style = Theme[typography][caption].copy(fontWeight = FontWeight.Bold))
-                    }
+                    Chip(text = tag, selected = realm == tag, onClick = { realm = tag })
                 }
             }
 
@@ -124,7 +122,7 @@ internal fun QuickComposeSheet(
                     onClick = {
                         val raw = input.text.toString().trim()
                         if (raw.isNotEmpty()) {
-                            val now = getTimeMillis()
+                            val now = Clock.System.now().toEpochMilliseconds()
                             val item = QuickCapture(id = "qc-$now", text = raw, realm = realm, createdAtMillis = now)
                             onSettings { s -> s.copy(quickCaptures = (listOf(item) + s.quickCaptures).take(30)) }
                             input.clearText()

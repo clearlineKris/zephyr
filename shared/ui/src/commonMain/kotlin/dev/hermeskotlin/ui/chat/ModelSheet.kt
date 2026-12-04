@@ -258,6 +258,7 @@ internal fun ModelSheet(
                 presets.forEach { preset ->
                     val active = selection.model == preset.modelId && (selection.provider == null || selection.provider == preset.provider)
                     Chip(
+                        text = preset.label,
                         selected = active,
                         onClick = {
                             val match = picker.catalog?.find(preset.provider, preset.modelId)
@@ -267,27 +268,17 @@ internal fun ModelSheet(
                             preset.reasoningEffort?.let { ReasoningEffort.fromWire(it)?.let(onSelectEffort) }
                             preset.fast?.let(onFast)
                         },
-                        modifier = Modifier.combinedClickable(
-                            onClick = {
-                                val match = picker.catalog?.find(preset.provider, preset.modelId)
-                                    ?: ModelOption(id = preset.modelId, provider = preset.provider, reasoning = preset.reasoningEffort != null, fast = preset.fast == true)
-                                picked = match
-                                onSelectModel(match)
-                                preset.reasoningEffort?.let { ReasoningEffort.fromWire(it)?.let(onSelectEffort) }
-                                preset.fast?.let(onFast)
-                            },
-                            onLongClick = {
-                                onSettings { s -> s.copy(modelPresets = s.modelPresets.filterNot { it.id == preset.id }) }
-                            },
-                        ),
-                    ) {
-                        Text(preset.label, style = Theme[typography][caption], maxLines = 1)
-                    }
+                        onLongClick = {
+                            onSettings { s -> s.copy(modelPresets = s.modelPresets.filterNot { it.id == preset.id }) }
+                        },
+                        onLongClickLabel = "Remove preset",
+                    )
                 }
                 val curModel = selection.model
                 val curProvider = selection.provider
                 if (curModel != null && curProvider != null) {
                     Chip(
+                        text = "+ Save preset",
                         selected = false,
                         onClick = {
                             val shortName = displayModelName(curModel).take(18)
@@ -297,9 +288,7 @@ internal fun ModelSheet(
                             val newPreset = ModelPreset(id, label, curProvider, curModel, currentEffort?.wire, currentFast)
                             onSettings { s -> s.copy(modelPresets = (s.modelPresets.filterNot { it.id == id } + newPreset).takeLast(12)) }
                         },
-                    ) {
-                        Text("+ Save preset", style = Theme[typography][caption], maxLines = 1)
-                    }
+                    )
                 }
             }
         }
@@ -525,7 +514,7 @@ private fun <T> ChipRow(
 
 /** Writes the device's settings. */
 @Composable
-private fun settingsUpdater(): ((AppSettings) -> AppSettings) -> Unit {
+internal fun settingsUpdater(): ((AppSettings) -> AppSettings) -> Unit {
     val settings = koinInject<SettingsStore>()
     return remember(settings) { settings::update }
 }
