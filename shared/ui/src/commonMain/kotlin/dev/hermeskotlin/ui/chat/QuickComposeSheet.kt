@@ -35,6 +35,7 @@ import com.composables.icons.lucide.Send
 import com.composables.icons.lucide.X
 import com.composables.icons.lucide.Zap
 import com.composeunstyled.Text
+import com.composeunstyled.UnstyledIcon
 import com.composeunstyled.theme.Theme
 import dev.hermeskotlin.core.settings.AppSettings
 import dev.hermeskotlin.core.settings.QuickCapture
@@ -48,7 +49,6 @@ import dev.hermeskotlin.designsystem.components.Button
 import dev.hermeskotlin.designsystem.components.ButtonSize
 import dev.hermeskotlin.designsystem.components.ButtonVariant
 import dev.hermeskotlin.designsystem.components.Chip
-import dev.hermeskotlin.designsystem.components.Icon
 import dev.hermeskotlin.designsystem.components.TextField
 import dev.hermeskotlin.designsystem.radii
 import dev.hermeskotlin.designsystem.radiusSmall
@@ -218,7 +218,7 @@ internal fun QuickComposeSheet(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            Icon(
+                            UnstyledIcon(
                                 Lucide.X,
                                 contentDescription = "Remove note",
                                 tint = Theme[colors][textTertiary],

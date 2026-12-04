@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import com.composeunstyled.Text
+import com.composeunstyled.UnstyledIcon
 import com.composeunstyled.theme.Theme
 import dev.hermeskotlin.core.cron.CronJob
 import dev.hermeskotlin.core.settings.AppSettings
@@ -37,7 +38,6 @@ import dev.hermeskotlin.designsystem.accentText
 import dev.hermeskotlin.designsystem.bodySmall
 import dev.hermeskotlin.designsystem.caption
 import dev.hermeskotlin.designsystem.colors
-import dev.hermeskotlin.designsystem.components.Icon
 import dev.hermeskotlin.designsystem.radii
 import dev.hermeskotlin.designsystem.radiusMedium
 import dev.hermeskotlin.designsystem.radiusSmall
@@ -200,7 +200,7 @@ internal fun LiminalCalendarStrip(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Icon(
+                        UnstyledIcon(
                             Lucide.X,
                             contentDescription = "Remove note",
                             tint = Theme[colors][textTertiary],
