@@ -110,6 +110,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.Activity
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.FileText
 import com.composables.icons.lucide.BellRing
 import com.composables.icons.lucide.PanelLeft
 import com.composables.icons.lucide.PanelTop
