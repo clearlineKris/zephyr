@@ -104,7 +104,7 @@ class WatchRinger(
             chat,
             call.title?.takeIf { it.isNotBlank() } ?: "Hermes",
             approval = call.request is InputRequest.Approval,
-            agent = call.agent != null,
+            agent = false, // Agent-initiated phone calls were removed in Zephyr.
         )
         scope.launch {
             to.forEach { send(it, WearPaths.RING, WearJson.encode(ring)) }

@@ -83,7 +83,7 @@ class PebbleRinger(
             call.storedSessionId.orEmpty(),
             call.title?.takeIf { it.isNotBlank() } ?: "Hermes",
             approval = request is InputRequest.Approval,
-            agent = call.agent != null,
+            agent = false, // Agent-initiated phone calls were removed in Zephyr.
         )
         val ring = PebbleLink.ring(watchRing, answering.ordinal)
         val id = call.id

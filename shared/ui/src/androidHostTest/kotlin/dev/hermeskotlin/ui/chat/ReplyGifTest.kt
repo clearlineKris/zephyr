@@ -109,7 +109,7 @@ class ReplyGifTest {
 
     private fun showReply(gif: ByteArray) {
         compose.setContent {
-            hermesTheme(AccentPalette.Blue)(ColorScheme.Dark) {
+            hermesTheme(AccentPalette.Cyan)(ColorScheme.Dark) {
                 var viewer by remember { mutableStateOf<ViewerImage?>(null) }
                 CompositionLocalProvider(
                     LocalMediaLoader provides { gif },
