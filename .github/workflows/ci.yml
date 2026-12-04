@@ -7,6 +7,7 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,7 +20,7 @@ jobs:
   # Split across parallel runners so R8 minification, Android Lint, and unit tests don't contend for the same
   # runner and JVM heap. The `build` gate job below keeps the required status check name unchanged.
   test:
-    runs-on: namespace-profile-linux-x64
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       # Pinned to commits, not tags, so a moved tag can't change what runs here.
@@ -46,8 +47,15 @@ jobs:
           :shared:core:testAndroidHostTest :shared:designsystem:testAndroidHostTest :shared:ui:testAndroidHostTest :shared:wearlink:testAndroidHostTest
           :androidApp:testDebugUnitTest :androidApp:assembleDebug :wearApp:testDebugUnitTest :wearApp:assembleDebug
 
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: zephyr-debug-apk
+          path: androidApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
+
   lint:
-    runs-on: namespace-profile-linux-x64
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,7 +90,7 @@ jobs:
           if-no-files-found: ignore
 
   dev-apk:
-    runs-on: namespace-profile-linux-x64
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
