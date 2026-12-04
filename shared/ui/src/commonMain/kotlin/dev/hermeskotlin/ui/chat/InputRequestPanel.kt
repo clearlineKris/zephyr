@@ -498,7 +498,7 @@ private fun ApprovalContent(
     val ready = connected && armed
 
     val introText = approvalIntro(request)?.let { approvalIntroText(it) }
-    val subtitle = listOfNotNull("Proposed action · Explicit authorization required", introText).joinToString(" — ")
+    val subtitle = listOfNotNull("At the threshold · Explicit authorization required", introText).joinToString(" — ")
     Header(
         Lucide.ShieldAlert,
         Theme[colors][warning],

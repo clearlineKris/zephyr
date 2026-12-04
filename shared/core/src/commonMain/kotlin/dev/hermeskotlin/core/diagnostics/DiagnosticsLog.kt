@@ -74,9 +74,9 @@ class DiagnosticsLog(
 
     fun exportText(): String {
         val snapshot = _events.value
-        if (snapshot.isEmpty()) return "Liminal Operational Diagnostics: no events recorded."
+        if (snapshot.isEmpty()) return "Umbral Operational Diagnostics: no events recorded."
         return buildString {
-            appendLine("=== Liminal Operational Diagnostics (${snapshot.size} events, secrets redacted) ===")
+            appendLine("=== Umbral Operational Diagnostics (${snapshot.size} events, secrets redacted) ===")
             for (e in snapshot) {
                 append('[')
                 append(e.timestampMillis)

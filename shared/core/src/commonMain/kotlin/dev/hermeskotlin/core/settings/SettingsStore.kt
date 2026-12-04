@@ -215,9 +215,9 @@ data class AppSettings(
     val zoom: Int = 100,
     /** Desktop: the sidebar's width in dp, as its edge was last dragged to. */
     val sidebarWidth: Int = 304,
-    /** Liminal programmable model + reasoning presets (1-tap recall in ModelSheet). */
+    /** Umbral programmable model + reasoning presets (1-tap recall in ModelSheet). */
     val modelPresets: List<ModelPreset> = emptyList(),
-    /** Liminal Quick Compose captured items tagged by STRL Realm. */
+    /** Umbral Quick Compose captured items tagged by STRL Realm. */
     val quickCaptures: List<QuickCapture> = emptyList(),
 )
 

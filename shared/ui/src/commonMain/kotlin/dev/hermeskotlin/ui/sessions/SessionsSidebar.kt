@@ -1,4 +1,4 @@
-package dev.hermeskotlin.ui.sessions
+﻿package dev.hermeskotlin.ui.sessions
 
 import dev.hermeskotlin.designsystem.components.Tooltip
 import dev.hermeskotlin.designsystem.components.handCursor
@@ -818,7 +818,7 @@ fun SessionsSidebar(
             )
         }
     }
-    // Desktop: the page buttons left on in Settings › Sidebar pages, over the chats (and over bots when the switch is off).
+    // Desktop: the page buttons left on in Settings â€º Sidebar pages, over the chats (and over bots when the switch is off).
     // Phone: the same pages live in the bottom dock's Hub tab, keeping the chat list uncluttered.
     val navGrid: @Composable (inset: Dp) -> Unit = { inset ->
         if (isDesktop && navPages.isNotEmpty() && !selection.active) NavGrid(
@@ -873,6 +873,7 @@ fun SessionsSidebar(
 
     SidebarFrame { footer ->
         if (pageKey != null && !pageInMain && !searchOpen) pageView() else Column(Modifier.fillMaxSize()) {
+            var quickComposeOpen by remember { mutableStateOf(false) }
             when {
                 selection.active -> SelectionHeader(
                     count = selectedSessions.size,
@@ -924,6 +925,7 @@ fun SessionsSidebar(
                     onOpenMenu = viewModel::refreshProfiles,
                     onProfile = { picked -> onSwitchProfile(profileToStore(picked, roster)) },
                     onOpenGateways = onOpenGateways,
+                    onQuickCompose = { quickComposeOpen = true },
                 )
             }
             if (!selection.active && !searchOpen && state.filter == SessionListFilter.Recent) {
@@ -942,11 +944,6 @@ fun SessionsSidebar(
                     SupportBanner(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
                     UpdateBanner(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
                 }
-                var quickComposeOpen by remember { mutableStateOf(false) }
-                NavTile(
-                    NavLink(Lucide.Zap, "Quick Compose") { quickComposeOpen = true },
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                )
                 QuickComposeSheet(
                     visible = quickComposeOpen,
                     onDismiss = { quickComposeOpen = false },
@@ -972,7 +969,7 @@ fun SessionsSidebar(
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val searchResults = state.searchResults
-                when {
+            when {
                     !isDesktop && !searchOpen && state.filter == SessionListFilter.Recent && mobileTab == MobileSidebarTab.Hub -> {
                         MobileHubView(hubEntries)
                     }
@@ -1160,7 +1157,7 @@ fun SessionsSidebar(
                                     )
                                 }
                             }
-                            when {
+            when {
                                 // Stand-in rows rather than a spinner: switching profile keeps the sidebar open, and
                                 // the list then fills in where it will be.
                                 state.loading -> item(key = "loading") { ListSkeleton() }
@@ -1186,7 +1183,7 @@ fun SessionsSidebar(
                         },
                     ) {
                         if (isDesktop) {
-                            // The pages left on in Settings › Sidebar pages; with none, no room is kept for them. The item
+                            // The pages left on in Settings â€º Sidebar pages; with none, no room is kept for them. The item
                             // stays when it's empty: the list holds on to the first row it shows, so pages turned back on
                             // would otherwise come in above it, out of sight.
                             item(key = "nav") { navGrid(6.dp) }
@@ -1720,7 +1717,7 @@ private fun sidebarModeNames(): Map<SidebarMode, String> = SidebarMode.entries.a
 /** A side of the switch, Bots with how many bots need the user. */
 private fun modeLabel(mode: SidebarMode, names: Map<SidebarMode, String>, needsYou: Int): String {
     val name = names[mode] ?: mode.name
-    return if (mode == SidebarMode.Bots && needsYou > 0) "$name · $needsYou" else name
+    return if (mode == SidebarMode.Bots && needsYou > 0) "$name Â· $needsYou" else name
 }
 
 /**
@@ -1745,6 +1742,7 @@ internal fun MainHeader(
     onOpenMenu: () -> Unit = {},
     /** For previews: the profile menu drawn open. */
     menuInitiallyOpen: Boolean = false,
+    onQuickCompose: (() -> Unit)? = null,
 ) {
     val accountLabel = stringResource(Res.string.sessions_account_and_gateways)
     val connectionText = stringResource(connectionWord(connection))
@@ -1791,7 +1789,7 @@ internal fun MainHeader(
                             interactionSource = null,
                             indication = if (isDesktop) rememberHoverIndication(Theme[colors][text]) else LocalIndication.current,
                             onClick = {
-                                when {
+            when {
                                     !switching -> onAccount()
                                     menuOpen -> menuOpen = false
                                     else -> {
@@ -1806,8 +1804,8 @@ internal fun MainHeader(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        "Kyllene",
-                        // The name alone, without the mark beside it, so it carries the header.
+                        "Umbral",
+                        // The name alone, without the mark beside it, so it carries the header; tapping opens Today's Note.
                         style = Theme[typography][heading].copy(
                             fontSize = if (isDesktop) 22.sp else 20.sp,
                             lineHeight = if (isDesktop) 27.sp else 24.sp,
@@ -1817,6 +1815,7 @@ internal fun MainHeader(
                         color = Theme[colors][text],
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = if (onQuickCompose != null) Modifier.clickable(onClick = onQuickCompose) else Modifier,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(6.dp).background(connectionDot(connection), CircleShape))
@@ -1832,7 +1831,7 @@ internal fun MainHeader(
                         // either is cut short and the chevron always shows.
                         if (switching && active != null) {
                             Text(
-                                "· ${active.label}",
+                                "Â· ${active.label}",
                                 style = Theme[typography][caption].copy(fontSize = 12.sp),
                                 color = Theme[colors][textSecondary],
                                 maxLines = 1,
@@ -2198,7 +2197,7 @@ internal fun navPages(desktop: Boolean, pushAvailable: Boolean = false): List<Si
 internal fun shownNavPages(settings: AppSettings?, desktop: Boolean, pushAvailable: Boolean = false): List<SidebarPage> =
     navPages(desktop, pushAvailable).filter { settings?.showsSidebarPage(it.name) ?: true }
 
-/** A sidebar page's icon, on its button and in Settings › Sidebar pages. */
+/** A sidebar page's icon, on its button and in Settings â€º Sidebar pages. */
 internal fun navIcon(page: SidebarPage): ImageVector = when (page) {
     SidebarPage.Chats -> Lucide.MessagesSquare
     SidebarPage.Bots -> Lucide.Bot
@@ -2211,7 +2210,7 @@ internal fun navIcon(page: SidebarPage): ImageVector = when (page) {
     SidebarPage.Archived -> Lucide.Archive
 }
 
-/** A sidebar page's name on its button and in Settings › Sidebar pages. */
+/** A sidebar page's name on its button and in Settings â€º Sidebar pages. */
 internal fun navLabel(page: SidebarPage): StringResource = when (page) {
     SidebarPage.Chats -> Res.string.sessions_mode_chats
     SidebarPage.Bots -> Res.string.sessions_mode_bots
@@ -2546,7 +2545,7 @@ private fun Avatar(userLabel: String?, connection: ConnectionState?, onClick: ()
     val down = connection != null && connection !is ConnectionState.Connected
     AvatarButton(
         // Who's signed in, and the link when it's down, named on hover as the icon buttons beside it are.
-        listOfNotNull(userLabel?.takeIf { it.isNotBlank() } ?: accountWord, connectionText.takeIf { down }).joinToString(" · "),
+        listOfNotNull(userLabel?.takeIf { it.isNotBlank() } ?: accountWord, connectionText.takeIf { down }).joinToString(" Â· "),
         userLabel,
         connection,
         accountWord,
@@ -3188,7 +3187,7 @@ private fun ListLabel(text: String, color: Color = Theme[colors][textTertiary]) 
 }
 
 /**
- * A section's "[title] · n" label as a toggle: a chevron points down while the section is open and right
+ * A section's "[title] Â· n" label as a toggle: a chevron points down while the section is open and right
  * while it is folded. [show] and [hide] are the click labels, naming what it holds ("Show pinned chats").
  */
 @Composable
@@ -3210,7 +3209,7 @@ private fun SectionToggle(title: String, count: Int, collapsed: Boolean, show: S
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "${title.uppercase()} · $count",
+            "${title.uppercase()} Â· $count",
             style = Theme[typography][eyebrow],
             color = Theme[colors][textTertiary],
             maxLines = 1,
@@ -3293,7 +3292,7 @@ internal fun waitingWord(waiting: Waiting): StringResource = when (waiting) {
 /** [rowStatusWords] as the row shows them, or null for an idle chat. */
 @Composable
 private fun rowStatusLine(status: RowStatus?, draft: Boolean): String? =
-    rowStatusWords(status, draft).map { stringResource(it) }.joinToString(" · ").ifEmpty { null }
+    rowStatusWords(status, draft).map { stringResource(it) }.joinToString(" Â· ").ifEmpty { null }
 
 /**
  * A session row: a status disc, the title over what the chat is doing, and its age in mono. A pinned
@@ -3358,7 +3357,7 @@ internal fun RowContextMenu(visible: Boolean, onDismiss: () -> Unit, items: () -
 
 private fun keyName(key: Key): String? = when (key) {
     Key.F2 -> "F2"
-    Key.Delete -> if (macKeys) "⌫" else "Del"
+    Key.Delete -> if (macKeys) "âŒ«" else "Del"
     else -> null
 }
 
@@ -3431,7 +3430,7 @@ private fun SessionRowContent(
             .heightIn(min = MinTouchTarget)
             .clip(shape)
             .then(
-                when {
+            when {
                     selectionMode && checked -> Modifier
                         .background(Theme[colors][accentSoft], shape)
                         .border(1.dp, Theme[colors][accent].copy(alpha = 0.35f), shape)
@@ -3536,12 +3535,12 @@ private fun SessionRowContent(
 private fun ProjectTag(label: String) {
     val spoken = stringResource(Res.string.sessions_in_project, label)
     Text(
-        "· $label",
+        "Â· $label",
         style = Theme[typography][caption].copy(fontSize = 12.sp),
         color = Theme[colors][textMuted],
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        // Read as words in place of the "·" text, not as well as it.
+        // Read as words in place of the "Â·" text, not as well as it.
         modifier = Modifier.widthIn(max = PROJECT_TAG_MAX_WIDTH).clearAndSetSemantics { contentDescription = spoken },
     )
 }
@@ -3575,7 +3574,7 @@ private fun TitleAndProject(label: String?, modifier: Modifier = Modifier, title
 /** The most room a row's project name takes beside the title. */
 private val PROJECT_TAG_MAX_WIDTH = 112.dp
 
-/** As little of a row's project name as is kept when the title needs the room ("· herm…"). */
+/** As little of a row's project name as is kept when the title needs the room ("Â· hermâ€¦"). */
 private val PROJECT_TAG_MIN_WIDTH = 48.dp
 
 /** Circular tick shown in place of [StatusDisc] while picking multiple chats. */
@@ -3758,7 +3757,7 @@ private fun Project.hasOptions(canMake: Boolean): Boolean = !isNoProject && (isU
 
 /**
  * Tallest the projects menu gets before it scrolls, so many projects are a menu, not a wall: the 4dp top padding
- * and 8½ rows of 48dp, so the last row shows cut in half and the menu reads as one that goes on.
+ * and 8Â½ rows of 48dp, so the last row shows cut in half and the menu reads as one that goes on.
  */
 internal val PROJECT_MENU_MAX_HEIGHT = 412.dp
 
@@ -4156,7 +4155,7 @@ private fun ProfileRow(profile: Profile, checked: Boolean, onClick: () -> Unit, 
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(profile.label, style = Theme[typography][body], color = Theme[colors][text], maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = listOfNotNull(stringResource(Res.string.sessions_profile_default).takeIf { profile.isDefault }, detail).joinToString(" · ")
+            val sub = listOfNotNull(stringResource(Res.string.sessions_profile_default).takeIf { profile.isDefault }, detail).joinToString(" Â· ")
             if (sub.isNotEmpty()) {
                 Text(sub, style = Theme[typography][bodySmall], color = Theme[colors][textTertiary], maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
