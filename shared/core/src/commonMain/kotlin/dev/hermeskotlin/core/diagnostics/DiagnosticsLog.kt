@@ -57,11 +57,11 @@ class DiagnosticsLog(
         val entry = DiagnosticEvent(
             timestampMillis = clock(),
             cause = cause,
-            category = category,
+            category = redactSecrets(category),
             message = redactSecrets(message),
-            storedSessionId = storedSessionId,
-            runtimeSessionId = runtimeSessionId,
-            connectionState = connectionState,
+            storedSessionId = storedSessionId?.let(::redactSecrets),
+            runtimeSessionId = runtimeSessionId?.let(::redactSecrets),
+            connectionState = connectionState?.let(::redactSecrets),
         )
         _events.update { current ->
             (current + entry).let { if (it.size > maxEntries) it.takeLast(maxEntries) else it }
@@ -97,15 +97,20 @@ class DiagnosticsLog(
     companion object {
         private val SECRET_PATTERNS = listOf(
             Regex("""(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]+"""),
-            Regex("""(?i)((?:token|ticket|password|secret|api[_-]?key|authorization|cookie)\s*[:=]\s*)[^\s,;]+"""),
-            Regex("""\b(?:sk|nvapi|ghp|gho|xox[baprs])-[A-Za-z0-9_-]{8,}\b"""),
+            Regex("""(?i)((?:token|ticket|password|secret|api[_-]?key|authorization|cookie)\s*[:=]\s*(?:Bearer\s+)?)([^\s,;]+)"""),
+            Regex("""\b(?:(?:sk|nvapi|xox[baprs])-|gh[pousr]_)[A-Za-z0-9_-]{8,}\b"""),
         )
 
         fun redactSecrets(input: String): String {
             var out = input
+            // Bearer values are redacted first. Recognize standalone keys before generic fields.
             out = SECRET_PATTERNS[0].replace(out) { "${it.groupValues[1]}[REDACTED]" }
-            out = SECRET_PATTERNS[1].replace(out) { "${it.groupValues[1]}[REDACTED]" }
             out = SECRET_PATTERNS[2].replace(out, "[REDACTED_KEY]")
+            // Preserve existing markers: export can redact an already-redacted event again.
+            out = SECRET_PATTERNS[1].replace(out) {
+                val value = it.groupValues[2]
+                it.groupValues[1] + if (value == "[REDACTED_KEY]") value else "[REDACTED]"
+            }
             return out
         }
     }

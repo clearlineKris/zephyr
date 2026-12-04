@@ -26,6 +26,30 @@ class DiagnosticsLogTest {
     }
 
     @Test
+    fun redactionIsIdempotentAndCoversRecordedFields() {
+        val input = "Authorization: Bearer example-token-123 api_key=nvapi-example12345678"
+        val redacted = DiagnosticsLog.redactSecrets(input)
+        assertEquals("Authorization: Bearer [REDACTED] api_key=[REDACTED_KEY]", redacted)
+        assertEquals(redacted, DiagnosticsLog.redactSecrets(redacted))
+        val log = DiagnosticsLog(clock = { 0L })
+        log.record(
+            DiagnosticCause.Unknown,
+            "token=example-category",
+            input,
+            storedSessionId = "ghp_example12345678",
+            runtimeSessionId = "password=example-runtime",
+            connectionState = "secret=example-state",
+        )
+        val event = log.events.value.single()
+        assertEquals(redacted, event.message)
+        assertEquals("token=[REDACTED]", event.category)
+        assertEquals("[REDACTED_KEY]", event.storedSessionId)
+        assertEquals("password=[REDACTED]", event.runtimeSessionId)
+        assertEquals("secret=[REDACTED]", event.connectionState)
+        assertFalse(log.exportText().contains("example"))
+    }
+
+    @Test
     fun boundsStoredEventsToMaxEntries() {
         var now = 0L
         val log = DiagnosticsLog(clock = { ++now }, maxEntries = 3)

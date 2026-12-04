@@ -7,29 +7,30 @@ import kotlin.test.assertNotEquals
 class WatchAccentsTest {
 
     @Test
-    fun blueGoesToTheWatchAsItsOwnTheme() {
-        val blue = watchAccent("Blue")
-        assertEquals(0xFF2F6BF5.toInt(), blue.fill)
-        assertEquals(0xFF7AA5FF.toInt(), blue.text)
-        assertEquals(0xFFFFFFFF.toInt(), blue.onFill)
-        // The soft tint, opaque: a see-through dim would wash out on the watch.
-        assertEquals(0xFF4A84FE.toInt(), blue.dim)
+    fun cyanGoesToTheWatchAsItsOwnTheme() {
+        val cyan = watchAccent("Cyan")
+        assertEquals(0xFF00D4E6.toInt(), cyan.fill)
+        assertEquals(0xFF00D4E6.toInt(), cyan.text)
+        assertEquals(0xFF03060A.toInt(), cyan.onFill)
+        // The soft tint must be opaque on the watch.
+        assertEquals(0xFF00D4E6.toInt(), cyan.dim)
     }
 
     @Test
     fun aPresetSendsItsDarkColors() {
-        val violet = watchAccent("Violet")
-        assertEquals(0xFFA78BFA.toInt(), violet.fill)
-        assertEquals(0xFFA78BFA.toInt(), violet.text)
-        assertEquals(0xFF0A0A0C.toInt(), violet.onFill)
-        assertEquals(0xFFA78BFA.toInt(), violet.dim)
+        val teal = watchAccent("Teal")
+        assertEquals(0xFF00E6B8.toInt(), teal.fill)
+        assertEquals(0xFF00E6B8.toInt(), teal.text)
+        assertEquals(0xFF03060A.toInt(), teal.onFill)
+        assertEquals(0xFF00E6B8.toInt(), teal.dim)
     }
 
     @Test
-    fun anUnknownPresetIsBlueAndEachPresetHasItsOwnRevision() {
-        assertEquals(watchAccent("Blue"), watchAccent("Mauve"))
-        val revisions = listOf("Blue", "Violet", "Green", "Orange", "Pink", "Teal").map { watchAccent(it).revision }
+    fun anUnknownPresetIsCyanAndEachPresetHasItsOwnRevision() {
+        assertEquals(watchAccent("Cyan"), watchAccent("Mauve"))
+        assertEquals(watchAccent("Cyan"), watchAccent("Blue"))
+        val revisions = listOf("Cyan", "Teal", "DeepCyan", "NeonTeal").map { watchAccent(it).revision }
         assertEquals(revisions.size, revisions.toSet().size)
-        assertNotEquals(watchAccent("Blue").revision, watchAccent("Teal").revision)
+        assertNotEquals(watchAccent("Cyan").revision, watchAccent("Teal").revision)
     }
 }

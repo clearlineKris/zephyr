@@ -1758,11 +1758,6 @@ private fun runningSendSummary(mode: RunningSend): String = stringResource(
 private fun accentName(palette: AccentPalette): String {
     // The palette's own name is the stored setting and stays English, so it's matched on the palette.
     val key = when (palette) {
-        AccentPalette.Blue -> Res.string.accent_blue
-        AccentPalette.Violet -> Res.string.accent_violet
-        AccentPalette.Green -> Res.string.accent_green
-        AccentPalette.Orange -> Res.string.accent_orange
-        AccentPalette.Pink -> Res.string.accent_pink
         AccentPalette.Teal -> Res.string.accent_teal
         else -> null
     }

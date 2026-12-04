@@ -53,7 +53,7 @@ class AccentPalette private constructor(
         )
         val NeonTeal = AccentPalette(
             "NeonTeal",
-            light = AccentColors(Color(0xFF009980), LightText, text = Color(0xFF007060), soft = Color(0xFF00FFCC).copy(alpha = 0.10f)),
+            light = AccentColors(Color(0xFF007A66), LightText, text = Color(0xFF006656), soft = Color(0xFF00FFCC).copy(alpha = 0.10f)),
             dark = AccentColors(Color(0xFF00FFCC), DarkText, text = Color(0xFF00FFCC), soft = Color(0xFF00FFCC).copy(alpha = 0.12f)),
             black = AccentColors(Color(0xFF00FFCC), DarkText, text = Color(0xFF00FFCC), soft = Color(0xFF00FFCC).copy(alpha = 0.12f)),
         )

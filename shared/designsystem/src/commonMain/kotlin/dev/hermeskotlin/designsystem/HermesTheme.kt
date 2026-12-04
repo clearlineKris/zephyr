@@ -20,19 +20,19 @@ private val baseText = TextStyle(fontFamily = Geist, letterSpacing = (-0.005).em
 val PureBlack = ColorScheme("pure_black")
 
 /**
- * The app theme in Herald blue. Light/dark follow the system unless a [ColorScheme] is passed:
+ * The app theme in Zephyr cyan. Light/dark follow the system unless a [ColorScheme] is passed:
  * `HermesTheme(ColorScheme.Dark) { ... }`, or [PureBlack]. [hermesTheme] gives it in another accent.
  * The colors are in ThemeColors.kt.
  */
-val HermesTheme = buildHermesTheme(AccentPalette.Blue)
+val HermesTheme = buildHermesTheme(AccentPalette.Cyan)
 
-private val accentThemes = AccentPalette.all.associateWith { if (it == AccentPalette.Blue) HermesTheme else buildHermesTheme(it) }
+private val accentThemes = AccentPalette.all.associateWith { if (it == AccentPalette.Cyan) HermesTheme else buildHermesTheme(it) }
 
 /** The app theme with the [accent] picked in Settings. */
 fun hermesTheme(accent: AccentPalette) = accentThemes.getValue(accent)
 
 private fun buildHermesTheme(palette: AccentPalette) = buildThemeV2 {
-    name = "HermesTheme" + palette.name.takeIf { palette != AccentPalette.Blue }.orEmpty()
+    name = "HermesTheme" + palette.name.takeIf { palette != AccentPalette.Cyan }.orEmpty()
     colorSchemeTransitionSpec = tween(180)
 
     properties[radii] = mapOf(

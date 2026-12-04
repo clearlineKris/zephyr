@@ -50,9 +50,12 @@ class AccentPaletteTest {
     }
 
     @Test
-    fun anUnknownOrMissingNameIsBlue() {
-        assertEquals(AccentPalette.Blue, AccentPalette.named("Neon"))
-        assertEquals(AccentPalette.Blue, AccentPalette.named(null))
+    fun anUnknownOrMissingNameIsCyan() {
+        assertEquals(AccentPalette.Cyan, AccentPalette.named("Neon"))
+        assertEquals(AccentPalette.Cyan, AccentPalette.named("Blue"))
+        assertEquals(AccentPalette.DeepCyan, AccentPalette.named("DeepCyan"))
+        assertEquals(AccentPalette.NeonTeal, AccentPalette.named("NeonTeal"))
+        assertEquals(AccentPalette.Cyan, AccentPalette.named(null))
         assertEquals(AccentPalette.Teal, AccentPalette.named("Teal"))
     }
 
