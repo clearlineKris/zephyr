@@ -15,6 +15,7 @@ data class BotDraft(
     /** `#rrggbb`; null keeps the hue from the name. */
     val color: String? = null,
     val soul: String = "",
+    val facetCut: FacetCut? = null,
 ) {
     /** The `hermes-bots` fields this draft sets, as Desktop writes them. */
     fun look(): Map<String, JsonElement?> = buildMap {
@@ -22,6 +23,7 @@ data class BotDraft(
         put("imageKind", JsonPrimitive("shape"))
         shape?.let { put("shape", JsonPrimitive(it.name.lowercase())) }
         color?.let { put("color", JsonPrimitive(it)) }
+        facetCut?.let { put("umbralFacet", JsonPrimitive(it.name.lowercase())) }
         if (shape != null || color != null) put("custom", JsonPrimitive(true))
     }
 

@@ -73,6 +73,7 @@ import kotlin.test.BeforeTest
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
@@ -173,6 +174,53 @@ class ChatViewModelTest {
         // The card that sent it is told, so it doesn't stay "sending" on a send that settled.
         assertTrue(result.isCompleted)
         assertEquals(SendOutcome.Sent, result.await())
+    }
+
+    @Test
+    fun sendingStoresTheDraftBeforeTheGatewayCall() = runTest(dispatcher) {
+        val writes = mutableListOf<String>()
+        val backing = InMemoryKeyValueStore()
+        val storage = object : dev.hermeskotlin.core.storage.KeyValueStore {
+            override suspend fun get(key: String) = backing.get(key)
+            override suspend fun put(key: String, value: String) { backing.put(key, value); writes += value }
+            override suspend fun remove(key: String) = backing.remove(key)
+        }
+        var checked = false
+        val (vm, _) = viewModel(drafts = DraftStore(storage), answer = { method ->
+            when (method) {
+                "session.resume" -> """{"session_id":"rt1","running":false}"""
+                "prompt.submit" -> {
+                    assertTrue(writes.any { it.contains("Durable before network") })
+                    checked = true
+                    """{"status":"started"}"""
+                }
+                else -> null
+            }
+        })
+        connection.start(gateway.gatewayUrl)
+        connection.state.first { it is ConnectionState.Connected }
+        vm.open(ChatTarget(gateway, "s1", "Chat"))
+        vm.state.first { it.runtimeSessionId == "rt1" }
+        vm.composer.setTextAndPlaceCursorAtEnd("Durable before network")
+        vm.send()
+        runCurrent()
+        assertTrue(checked)
+    }
+
+    @Test
+    fun failedDraftStorageKeepsTheTextAndDoesNotSend() = runTest(dispatcher) {
+        val storage = object : dev.hermeskotlin.core.storage.KeyValueStore {
+            override suspend fun get(key: String): String? = null
+            override suspend fun put(key: String, value: String) { error("Storage full") }
+            override suspend fun remove(key: String) = Unit
+        }
+        val (vm, _) = viewModel(drafts = DraftStore(storage))
+        vm.open(ChatTarget(gateway, "s1", "Chat"))
+        vm.composer.setTextAndPlaceCursorAtEnd("Keep my draft")
+        vm.send()
+        runCurrent()
+        assertEquals("Keep my draft", vm.composer.text.toString())
+        assertFalse(sent.any { it.contains("prompt.submit") })
     }
 
     private val dispatcher = UnconfinedTestDispatcher()
@@ -577,6 +625,15 @@ class ChatViewModelTest {
         vm.open(ChatTarget(gateway, null, null, nonce = 1, draft = ComposeDraft(start = DraftStart.Typing)))
 
         assertEquals(ChatRequest.FocusComposer, vm.requests.first())
+    }
+
+    @Test
+    fun quickModelChatOpensThePickerBeforeTypingWithoutSending() = runTest(dispatcher) {
+        val (vm, _) = viewModel()
+        vm.open(ChatTarget(gateway, null, null, nonce = 1, draft = ComposeDraft(start = DraftStart.PickModel)))
+        assertEquals(ChatRequest.PickModel, vm.requests.first())
+        assertEquals("", vm.composer.text.toString())
+        assertFalse(vm.state.value.running)
     }
 
     @Test

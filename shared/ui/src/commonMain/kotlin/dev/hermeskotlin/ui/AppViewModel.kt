@@ -502,10 +502,10 @@ class AppViewModel(
     }
 
     /** A new throwaway chat with [bot], apart from its permanent one. */
-    fun newBotChat(bot: Bot) {
+    fun newBotChat(bot: Bot, draft: ComposeDraft? = null) {
         cancelPendingCall()
         val gateway = signedInGateway() ?: return
-        _route.value = Route.Chat(newChatTarget(gateway, bot.name))
+        _route.value = Route.Chat(newChatTarget(gateway, bot.name).copy(draft = draft))
     }
 
     /**

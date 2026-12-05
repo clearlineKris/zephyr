@@ -1,26 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Umbral: minimal 2-part threshold mark (single bold arch + single cyan horizon edge) -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Single continuous ivory threshold arch inside 66dp safe zone -->
-    <path
-        android:fillColor="#F4F5F7"
-        android:pathData="M34,76V46A20,20 0 0,1 74,46V76H63V46A9,9 0 0,0 45,46V76Z" />
-    <!-- Single razor-clean cyan horizon bar across the threshold -->
-    <path android:pathData="M42,66h24v6h-24z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="42"
-                android:startY="69"
-                android:endX="66"
-                android:endY="69"
-                android:startColor="#22D3EE"
-                android:endColor="#0284C7" />
-        </aapt:attr>
-    </path>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#CEB5EF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M75.2,66.2A24.5,24.5 0,1 1,72.2,37.6" />
+    <path android:fillColor="#F0E7FF" android:pathData="M75.8,46.5a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0" />
 </vector>

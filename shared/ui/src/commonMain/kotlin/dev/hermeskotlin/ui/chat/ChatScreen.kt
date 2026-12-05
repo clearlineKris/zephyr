@@ -628,7 +628,7 @@ fun ChatScreen(
         title = target.bot?.label ?: state.title?.takeIf { it.isNotBlank() } ?: target.title
             ?: stringResource(if (target.storedSessionId != null) Res.string.app_untitled_session else Res.string.chat_new_chat),
         titleFace = LocalBotFaces.current.let { faces ->
-            faces.find(target.bot?.name)?.let { bot -> { BotAvatar(bot, faces.picture(bot), size = 22.dp) } }
+            faces.find(target.bot?.name ?: target.profile ?: dev.hermeskotlin.core.bots.Bot.DEFAULT)?.let { bot -> { BotAvatar(bot, faces.picture(bot), size = 22.dp) } }
         },
         state = if (readPosition == null || !ownsTranscript) state.copy(historyLoaded = false) else state,
         conversationKey = conversationKey,

@@ -120,6 +120,9 @@ data class ModelPickerState(
     /** A pick being saved where it takes a while (a bot's own model), and why the last one wasn't. */
     val saving: Boolean = false,
     val saveError: String? = null,
+    val savedAt: Long? = null,
+    val stale: Boolean = false,
+    val discoveryUnsupported: Boolean = false,
 )
 
 data class PendingSwitch(val model: ModelOption, val message: String)
@@ -583,7 +586,12 @@ class ChatViewModel(
             snapshotFlow { composer.text.toString() }
                 .debounce(DRAFT_SAVE_DEBOUNCE_MS)
                 // An edit isn't the chat's draft: the text it put aside is, and that's what a restart brings back.
-                .collect { text -> draftOf?.let { saveDraft(it, draftChat(it), if (_editing.value != null) typedBeforeEdit else text) } }
+                .collect { text -> draftOf?.let {
+                    try { saveDraft(it, draftChat(it), if (_editing.value != null) typedBeforeEdit else text) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { session.value?.let { chat -> chat.showModel(chat.state.value.model, chat.state.value.provider,
+                        error = "Could not store this draft yet. It is still on screen.") } }
+                } }
         }
     }
 
@@ -728,7 +736,7 @@ class ChatViewModel(
         if (target.storedSessionId == null) viewModelScope.launch { lastChats.set(target.gateway.gatewayUrl, null, target.profile) }
         bind(target)
         // The catalog marks the previous chat's model; a new chat must show the profile default instead.
-        _picker.update { it.copy(catalog = null, confirm = null) }
+        _picker.value = ModelPickerState()
         if (connectionState.value is ConnectionState.Connected) {
             loadModels()
             pets.bind(target.profile)
@@ -787,6 +795,7 @@ class ChatViewModel(
         if (draft.attachments.isNotEmpty()) addAttachments(draft.attachments)
         if (draft.start == DraftStart.Dictation) viewModelScope.launch { _requests.send(ChatRequest.StartDictation) }
         if (draft.start == DraftStart.Typing) viewModelScope.launch { _requests.send(ChatRequest.FocusComposer) }
+        if (draft.start == DraftStart.PickModel) viewModelScope.launch { _requests.send(ChatRequest.PickModel) }
     }
 
     fun startVoiceChat(ringback: Boolean = false) {
@@ -884,8 +893,12 @@ class ChatViewModel(
             try {
                 // Without a live session the catalog marks the default of the chat's profile.
                 val runtimeSessionId = session.value?.state?.value?.runtimeSessionId
-                val catalog = models.options(runtimeSessionId, target?.profile)
-                _picker.update { it.copy(catalog = catalog, loading = false) }
+                val owner = target
+                val cached = owner?.let { models.saved(it.gateway.gatewayUrl, it.profile) }
+                cached?.let { saved -> _picker.update { it.copy(catalog = saved.catalog, savedAt = saved.savedAt, stale = true) } }
+                val catalog = models.options(runtimeSessionId, owner?.profile)
+                val saved = owner?.let { models.saved(it.gateway.gatewayUrl, it.profile) }
+                _picker.update { it.copy(catalog = catalog, loading = false, savedAt = saved?.savedAt, stale = false, discoveryUnsupported = false) }
                 if (!withPrices) return@launch
                 // Prices the gateway left out follow a few seconds later; the list works without them.
                 val prices = try {
@@ -899,7 +912,8 @@ class ChatViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _picker.update { it.copy(loading = false, error = e.message.orEmpty()) }
+                _picker.update { it.copy(loading = false, error = e.message.orEmpty(), stale = it.catalog != null,
+                    discoveryUnsupported = (e as? dev.hermeskotlin.core.rpc.RpcException)?.code == -32601) }
             }
         }
     }
@@ -1332,6 +1346,12 @@ class ChatViewModel(
      */
     override fun send(mode: RunningSend?) {
         val chat = session.value ?: return
+        val catalog = picker.value.catalog
+        val current = state.value.model
+        if (current != null && catalog != null && !picker.value.stale && (catalog.unavailable.any { it.id == current && (state.value.provider == null || it.provider == state.value.provider) } || (catalog.providers.isNotEmpty() && catalog.find(state.value.provider, current) == null))) {
+            chat.showModel(current, state.value.provider, error = "This model is unavailable. Choose a replacement before sending. Your draft is still here.")
+            return
+        }
         val text = withoutEmptyListItem(composer.text)
         val attachments = _attachments.value
         val comments = _comments.value
@@ -1348,12 +1368,23 @@ class ChatViewModel(
             runCommand(chat, command)
             return
         }
+        val sendingFrom = target
+        val sendingChat = sendingFrom?.let(::draftChat)
         composer.clearText()
         _attachments.value = emptyList()
         _comments.value = emptyList()
         val outgoing = if (comments.isEmpty()) text else formatReview(comments, text)
         val running = sendModeFor(state.value.running, mode, settings.settings.value?.runningSend, attachments.isNotEmpty())
         viewModelScope.launch {
+            try {
+                sendingFrom?.let { saveDraft(it, sendingChat, text) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                giveBack(text)
+                _attachments.update { attachments + it }; _comments.update { comments + it }
+                chat.showModel(chat.state.value.model, chat.state.value.provider, error = "Could not save your draft. Nothing was sent. Try again.")
+                return@launch
+            }
             val outcome = when (running) {
                 null -> chat.submit(outgoing, attachments)
                 RunningSend.Steer -> chat.steer(outgoing)

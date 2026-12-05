@@ -158,4 +158,17 @@ class OfflineCacheTest {
         assertNull(locked.savedList(home, null, SessionListFilter.Recent))
         assertNull(locked.savedTranscript(home, null, "a"))
     }
+
+    @Test fun persistentHistorySurvivesPartialRefreshBeyondTheOldLimits() = runTest {
+        val durable = OfflineCache(dao, PlainSealer, EmptyCoroutineContext, preserveAll = true) { clock }
+        val rows = (1L..230L).map { message(it, if (it % 2L == 1L) "user" else "assistant") }
+        durable.saveTranscript(home, null, "stable", rows, "stable")
+        durable.saveTranscript(home, null, "stable", listOf(message(230, "assistant", "Updated reply"), message(231, "user")), "stable")
+        val kept = assertNotNull(durable.savedTranscript(home, null, "stable"))
+        assertEquals(231, kept.rows.size)
+        assertEquals("Updated reply", kept.rows[229].text)
+        durable.saveList(home, null, SessionListFilter.Recent, (1..125).map { SessionSummary("s$it") })
+        durable.saveList(home, null, SessionListFilter.Recent, listOf(SessionSummary("s126")))
+        assertEquals(126, durable.savedList(home, null, SessionListFilter.Recent)?.sessions?.size)
+    }
 }

@@ -446,6 +446,7 @@ class ChatSessionTest {
 
         gateway.answer = { """{"status":"started"}""" }
         assertNull(chat.resend(failed.key))
+        assertTrue(chat.state.value.messages.any { it.key == failed.key })
         assertEquals(listOf(firstPrompt, firstPrompt), transport.sent.value.filter { it.isCall("prompt.submit") }.map { it.param("text") })
         assertEquals(1, transport.sent.value.count { it.isCall("message.react") })
     }
