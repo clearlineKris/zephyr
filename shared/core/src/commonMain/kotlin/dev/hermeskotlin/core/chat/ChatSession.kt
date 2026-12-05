@@ -424,6 +424,8 @@ class ChatSession(
         resent: List<Pair<String, ShownAttachment>>,
         resentImages: List<Pair<StagedImage, ShownAttachment>> = emptyList(),
         keepRejected: Boolean = false,
+        localMessageId: String? = null,
+        submissionIdentity: String? = null,
     ): SendOutcome {
         val trimmed = text.trim()
         if (trimmed.isEmpty() && attachments.isEmpty() && resent.isEmpty() && resentImages.isEmpty()) return SendOutcome.NotSent
@@ -434,7 +436,7 @@ class ChatSession(
         val copiesBefore = if (keepRejected) _state.value.messages.count {
             it is ChatMessage.User && !it.pending && it.check == null && it.text.contains(visible)
         } else 0
-        val key = "local-${_state.value.keySeq}"
+        val key = localMessageId ?: "local-${_state.value.keySeq}"
         _state.update {
             it.copy(
                 messages = it.messages + ChatMessage.User(
@@ -488,7 +490,7 @@ class ChatSession(
             val refs = files.map { (ref, _) -> ref }
             // The session authority answers before the prompt's row is written; its turn's end names the row by this id.
             // On the bubble before it goes: a short turn can end before this reads the reply.
-            val submissionId = if (client.sessionAuthority) newRequestId() else null
+            val submissionId = if (client.sessionAuthority) submissionIdentity ?: newRequestId() else null
             if (submissionId != null) {
                 _state.update { it.copy(messages = it.messages.updateUser(key) { u -> u.copy(submissionId = submissionId) }) }
             }
@@ -714,6 +716,7 @@ class ChatSession(
      */
     suspend fun resend(key: String): String? {
         val prompt = unsettled[key]
+        val identity = (_state.value.messages.firstOrNull { it.key == key } as? ChatMessage.User)?.submissionId
         val shown = takeBack(key) ?: return null
         // Its files are in the workspace already: their references go again, with their cards.
         // On session authority, staged image refs go again too.
@@ -726,6 +729,8 @@ class ChatSession(
             resent = prompt?.files.orEmpty(),
             resentImages = prompt?.images.orEmpty(),
             keepRejected = prompt?.keepRejected == true,
+            localMessageId = key,
+            submissionIdentity = identity,
         )
         return shown.takeIf { outcome == SendOutcome.NotSent }
     }

@@ -49,7 +49,7 @@ internal data class OracleCatalog(
 )
 
 internal fun List<AgentEndpoint>.disabledEndpoints(): Set<String> = filter { !it.enabled && it.status in listOf("Disconnected", "Review required", "Removed") }
-    .map { it.endpoint }.toSet() - filter { it.enabled }.map { it.endpoint }.toSet()
+    .map { it.endpoint }.toSet() - filter { it.enabled || it.status == "Sign-in required" }.map { it.endpoint }.toSet()
 
 /** Local House records are separate from gateway settings, with no rolling capture limit. */
 internal class StarsteelStore(context: Context, databaseName: String = "umbral-house.db") :

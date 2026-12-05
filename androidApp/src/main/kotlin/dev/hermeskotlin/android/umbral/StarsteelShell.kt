@@ -311,13 +311,22 @@ private fun WeekCalendar(selected: String, entries: List<HouseEntry>, select: (S
 private fun QuickEntry(store: StarsteelStore, selectedDay: String) {
     val scope = rememberCoroutineScope()
     var text by rememberSaveable { mutableStateOf(store.draft("quick-entry")) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    var realm by rememberSaveable { mutableStateOf("") }
-    var subsection by rememberSaveable { mutableStateOf<String?>(null) }
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
-    var stage by rememberSaveable { mutableStateOf("Seed") }
-    var day by rememberSaveable(selectedDay) { mutableStateOf(selectedDay) }
-    var task by rememberSaveable { mutableStateOf(false) }
+    val options = remember { runCatching { org.json.JSONObject(store.draft("quick-entry-options")) }.getOrNull() }
+    var expanded by rememberSaveable { mutableStateOf(options?.optBoolean("expanded") ?: false) }
+    var realm by rememberSaveable { mutableStateOf(options?.optString("realm").orEmpty()) }
+    var subsection by rememberSaveable { mutableStateOf(options?.optString("subsection")?.takeIf { it.isNotBlank() }) }
+    var category by rememberSaveable { mutableStateOf(options?.optString("category")?.takeIf { it.isNotBlank() }) }
+    var stage by rememberSaveable { mutableStateOf(options?.optString("stage")?.takeIf { it in on90Stages } ?: "Seed") }
+    var day by rememberSaveable { mutableStateOf(options?.optString("day")?.takeIf { it.isNotBlank() } ?: selectedDay) }
+    var lastSelectedDay by rememberSaveable { mutableStateOf(selectedDay) }
+    LaunchedEffect(selectedDay) { if (selectedDay != lastSelectedDay) { day = selectedDay; lastSelectedDay = selectedDay } }
+    var task by rememberSaveable { mutableStateOf(options?.optBoolean("task") ?: false) }
+    SideEffect {
+        runCatching { store.saveDraft("quick-entry-options", org.json.JSONObject().apply {
+            put("expanded", expanded); put("realm", realm); put("subsection", subsection.orEmpty()); put("category", category.orEmpty())
+            put("stage", stage); put("day", day); put("task", task)
+        }.toString()) }
+    }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Card(colors = CardDefaults.cardColors(containerColor = HousePanel)) {

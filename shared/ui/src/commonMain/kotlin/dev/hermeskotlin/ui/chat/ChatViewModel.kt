@@ -586,7 +586,12 @@ class ChatViewModel(
             snapshotFlow { composer.text.toString() }
                 .debounce(DRAFT_SAVE_DEBOUNCE_MS)
                 // An edit isn't the chat's draft: the text it put aside is, and that's what a restart brings back.
-                .collect { text -> draftOf?.let { saveDraft(it, draftChat(it), if (_editing.value != null) typedBeforeEdit else text) } }
+                .collect { text -> draftOf?.let {
+                    try { saveDraft(it, draftChat(it), if (_editing.value != null) typedBeforeEdit else text) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { session.value?.let { chat -> chat.showModel(chat.state.value.model, chat.state.value.provider,
+                        error = "Could not store this draft yet. It is still on screen.") } }
+                } }
         }
     }
 
@@ -1363,12 +1368,23 @@ class ChatViewModel(
             runCommand(chat, command)
             return
         }
+        val sendingFrom = target
+        val sendingChat = sendingFrom?.let(::draftChat)
         composer.clearText()
         _attachments.value = emptyList()
         _comments.value = emptyList()
         val outgoing = if (comments.isEmpty()) text else formatReview(comments, text)
         val running = sendModeFor(state.value.running, mode, settings.settings.value?.runningSend, attachments.isNotEmpty())
         viewModelScope.launch {
+            try {
+                sendingFrom?.let { saveDraft(it, sendingChat, text) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                giveBack(text)
+                _attachments.update { attachments + it }; _comments.update { comments + it }
+                chat.showModel(chat.state.value.model, chat.state.value.provider, error = "Could not save your draft. Nothing was sent. Try again.")
+                return@launch
+            }
             val outcome = when (running) {
                 null -> chat.submit(outgoing, attachments)
                 RunningSend.Steer -> chat.steer(outgoing)
