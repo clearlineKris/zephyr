@@ -404,7 +404,7 @@ private fun RecordEditor(record: HouseEntry, store: StarsteelStore, onBack: () -
     var error by remember { mutableStateOf<String?>(null) }
     HousePage {
         TextButton(onClick = onBack) { Text("Back to records") }
-        HouseHeading("Record", "Changes keep this record's identity across House and ON90.")
+        HouseHeading("Record", "Edit the entry, date, and route.")
         OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Entry") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(selected = realm.isBlank(), onClick = { realm = ""; section = null }, label = { Text("Unassigned") })

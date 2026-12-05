@@ -1,5 +1,7 @@
 package dev.hermeskotlin.ui
 
+import dev.hermeskotlin.core.gateway.SavedGateway
+
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -347,7 +349,7 @@ private fun Routes(
     }
     LaunchedEffect(route, openGateway?.url, openGatewayProfile) {
         val pending = openGateway ?: return@LaunchedEffect
-        if (route is Route.Chat && route.gateway.url == pending.url) {
+        if ((route as? Route.Chat)?.gateway?.url == pending.url) {
             val profile = openGatewayProfile?.takeUnless { it == Bot.DEFAULT }
             if (profile != null) app.switchProfile(profile, fresh = true)
             onNavigationHandled()
@@ -957,14 +959,14 @@ private fun Home(
                 }
                 openRoom != null -> RoomScreen(
                     viewModel = rooms,
-                    onOpenSidebar = appDrawer ?: { scope.launch { sidebar.toggle() } },
+                    onOpenSidebar = appDrawer ?: { scope.launch { sidebar.toggle() }; Unit },
                     onBack = rooms::close,
                     onOpenFile = openRoomFile,
                     keysEnabled = !settingsOpen && pluginUrl == null && editing == null,
                 )
                 desktopRoom != null -> DesktopRoomScreen(
                     room = desktopRoom,
-                    onOpenSidebar = appDrawer ?: { scope.launch { sidebar.toggle() } },
+                    onOpenSidebar = appDrawer ?: { scope.launch { sidebar.toggle() }; Unit },
                     onBack = { openDesktopRoom = null },
                     onOpenFile = openRoomFile,
                 )
@@ -1002,7 +1004,7 @@ private fun Home(
                         if (!showHub) Box(Modifier.weight(1f)) {
                             ChatScreen(
                                 target = route.target,
-                                onOpenSidebar = appDrawer ?: { scope.launch { sidebar.toggle() } },
+                                onOpenSidebar = appDrawer ?: { scope.launch { sidebar.toggle() }; Unit },
                                 onNewChat = app::newChat,
                                 onOpenMenu = openSessionId?.let {
                                     { button ->
