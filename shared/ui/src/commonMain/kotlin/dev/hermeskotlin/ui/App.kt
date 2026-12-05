@@ -960,38 +960,38 @@ private fun Home(
                             { quickChatOpen = it },
                         )
                         Box(Modifier.weight(1f)) {
-                    ChatScreen(
-                        target = route.target,
-                        onOpenSidebar = { scope.launch { sidebar.toggle() } },
-                        onNewChat = app::newChat,
-                        onOpenMenu = openSessionId?.let {
-                            { button ->
-                                menuAnchor = button
-                                menuOpen = true
-                            }
-                        },
-                        onOpenChat = app::openSession,
-                        onSwitchProfile = app::switchProfile,
-                        viewModel = chat,
-                        // Not while a page or the chat's menu covers it: typing there mustn't land in the composer.
-                        keysEnabled = chatShown && !menuOpen && !quickChatOpen,
-                        sessionsBadge = if (alerts) sessionsBadge else SessionsBadge(),
-                        otherChatBanner = banner.takeIf { alerts && settings.otherChatsBanner && !drawerOver },
-                        onOpenOtherChat = { event: OtherChatEvent ->
-                            others.dismissBanner(event)
-                            openOther(event.chatId, event.title, event.bot)
-                        },
-                        onDismissOtherChat = others::dismissBanner,
-                        onNextChat = if (!alerts) null else fun(): Boolean {
-                            val next = others.nextChat()
-                            if (next != null) {
-                                banner?.let(others::dismissBanner)
-                                openOther(next.id, next.title, next.bot)
-                            }
-                            return next != null
-                        },
-                        greetingPlaces = greetingPlaces,
-                    )
+                            ChatScreen(
+                                target = route.target,
+                                onOpenSidebar = { scope.launch { sidebar.toggle() } },
+                                onNewChat = app::newChat,
+                                onOpenMenu = openSessionId?.let {
+                                    { button ->
+                                        menuAnchor = button
+                                        menuOpen = true
+                                    }
+                                },
+                                onOpenChat = app::openSession,
+                                onSwitchProfile = app::switchProfile,
+                                viewModel = chat,
+                                // Not while a page or the chat's menu covers it: typing there mustn't land in the composer.
+                                keysEnabled = chatShown && !menuOpen && !quickChatOpen,
+                                sessionsBadge = if (alerts) sessionsBadge else SessionsBadge(),
+                                otherChatBanner = banner.takeIf { alerts && settings.otherChatsBanner && !drawerOver },
+                                onOpenOtherChat = { event: OtherChatEvent ->
+                                    others.dismissBanner(event)
+                                    openOther(event.chatId, event.title, event.bot)
+                                },
+                                onDismissOtherChat = others::dismissBanner,
+                                onNextChat = if (!alerts) null else fun(): Boolean {
+                                    val next = others.nextChat()
+                                    if (next != null) {
+                                        banner?.let(others::dismissBanner)
+                                        openOther(next.id, next.title, next.bot)
+                                    }
+                                    return next != null
+                                },
+                                greetingPlaces = greetingPlaces,
+                            )
                         }
                     }
                 }

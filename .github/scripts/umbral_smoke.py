@@ -17,9 +17,12 @@ def adb(*args):
 
 
 def nodes():
-    adb("shell", "uiautomator", "dump", "/sdcard/umbral-window.xml")
-    raw = adb("shell", "cat", "/sdcard/umbral-window.xml")
-    return list(ET.fromstring(raw).iter("node"))
+    try:
+        adb("shell", "uiautomator", "dump", "/sdcard/umbral-window.xml")
+        raw = adb("shell", "cat", "/sdcard/umbral-window.xml")
+        return list(ET.fromstring(raw).iter("node"))
+    except (subprocess.CalledProcessError, ET.ParseError):
+        return []
 
 
 def find(label=None, editable=False):

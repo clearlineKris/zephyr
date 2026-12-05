@@ -31,7 +31,7 @@ jobs:
           ./gradlew --no-daemon
           -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
           -Dkotlin.daemon.jvmargs="-Xmx3g"
-          :androidApp:testRebuildUnitTest :androidApp:assembleRebuild
+          :androidApp:testDebugUnitTest :androidApp:assembleRebuild
       - name: Record APK provenance
         run: |
           mkdir -p umbral-artifact
@@ -60,5 +60,5 @@ jobs:
           name: Umbral-rebuild-preview
           path: |
             umbral-artifact/
-            androidApp/build/reports/tests/testRebuildUnitTest/
+            androidApp/build/reports/tests/testDebugUnitTest/
           if-no-files-found: warn
