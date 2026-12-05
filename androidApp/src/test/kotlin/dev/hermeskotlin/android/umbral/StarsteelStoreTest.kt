@@ -58,4 +58,60 @@ class StarsteelStoreTest {
             assertEquals("P95", store.entries.value.single { it.text == "Earlier" }.realm)
         }
     }
+
+    @Test fun v1UpgradePreservesRecordIdsContentAndCompletion() = runBlocking {
+        val file = name()
+        context.openOrCreateDatabase(file, 0, null).use { db ->
+            db.execSQL("CREATE TABLE entries (id TEXT PRIMARY KEY,text TEXT NOT NULL,realm TEXT NOT NULL,stage TEXT NOT NULL,day TEXT NOT NULL,task INTEGER NOT NULL,done INTEGER NOT NULL,created_at INTEGER NOT NULL)")
+            db.execSQL("INSERT INTO entries VALUES ('original-id','Saved before upgrade','67V','Go','2026-12-04',1,1,100)")
+            db.version = 1
+        }
+        StarsteelStore(context, file).use { store ->
+            val old = store.entries.value.single()
+            assertEquals("original-id", old.id)
+            assertEquals("Saved before upgrade", old.text)
+            assertEquals("P95", old.realm)
+            assertEquals("67V", old.subsection)
+            assertTrue(old.done)
+            assertEquals(null, old.category)
+            assertEquals("Go", old.stage)
+        }
+    }
+
+    @Test fun categoryOwnershipDateLensAndPinOrderStayIndependent() = runBlocking {
+        val file = name()
+        var first = ""; var second = ""
+        StarsteelStore(context, file).use { store ->
+            first = store.add("Time subject in a creative realm", "P95", "Core", "2026-12-04", false, "Time", "FMT")
+            second = store.add("Unclassified dated note", "KMX", "Seed", "2026-12-05", false)
+            store.pin(first, true); store.pin(second, true); store.movePin(second, -1)
+            store.update(store.entries.value.single { it.id == first }.copy(stage = "Go", day = "2026-12-06"))
+            store.saveDraft("quick-entry", "Unsent after process exit")
+        }
+        StarsteelStore(context, file).use { store ->
+            val entry = store.entries.value.single { it.id == first }
+            assertEquals("P95", entry.realm); assertEquals("Time", entry.category); assertEquals("Go", entry.stage)
+            assertEquals("2026-12-06", entry.day)
+            assertEquals(null, store.entries.value.single { it.id == second }.category)
+            assertEquals(listOf(second, first), store.entries.value.sortedBy { it.pinOrder }.map { it.id })
+            assertEquals("Unsent after process exit", store.draft("quick-entry"))
+        }
+    }
+
+    @Test fun inboxIsDefaultAndFacetChangesAreScopedToTheirProfileOrThread() = runBlocking {
+        val file = name()
+        StarsteelStore(context, file).use { store ->
+            store.add("Capture first", "", "Seed", "2026-12-04", false)
+            assertTrue(store.entries.value.single().inbox)
+            store.saveIdentity("https://example.test", "one", dev.hermeskotlin.core.bots.FacetIdentity(dev.hermeskotlin.core.bots.FacetCut.Hex, 0x315FFF))
+            store.saveIdentity("https://example.test", "two", dev.hermeskotlin.core.bots.FacetIdentity(dev.hermeskotlin.core.bots.FacetCut.Kite, 0x315FFF))
+            store.saveIdentity("https://example.test", "thread/a", dev.hermeskotlin.core.bots.FacetIdentity(dev.hermeskotlin.core.bots.FacetCut.Hex, 0xCC6B95))
+        }
+        StarsteelStore(context, file).use { store ->
+            val faces = store.identities.value
+            assertEquals(dev.hermeskotlin.core.bots.FacetCut.Kite, faces["https://example.test|two"]?.cut)
+            assertEquals(0x315FFF, faces["https://example.test|one"]?.color)
+            assertEquals(0xCC6B95, faces["https://example.test|thread/a"]?.color)
+        }
+    }
 }

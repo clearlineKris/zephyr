@@ -34,6 +34,7 @@ class OfflineCache(
     private val sealer: Sealer,
     /** Where sealing and JSON run; tests keep them on their own dispatcher. */
     private val work: CoroutineContext = Dispatchers.Default,
+    private val preserveAll: Boolean = false,
     private val now: () -> Long,
 ) {
     suspend fun savedList(gateway: GatewayUrl, profile: String?, filter: SessionListFilter): SavedList? = quietly {
@@ -46,7 +47,8 @@ class OfflineCache(
 
     suspend fun saveList(gateway: GatewayUrl, profile: String?, filter: SessionListFilter, sessions: List<SessionSummary>) = quietly {
         val at = now()
-        val rows = sessions.take(MAX_LIST_ROWS).distinctBy { it.id }.mapIndexed { index, session ->
+        val previous = if (preserveAll) savedList(gateway, profile, filter)?.sessions.orEmpty() else emptyList()
+        val rows = (if (preserveAll) sessions + previous else sessions.take(MAX_LIST_ROWS)).distinctBy { it.id }.mapIndexed { index, session ->
             SavedListRow(gateway.value, profile.key, filter.name, session.id, index, at, seal(session, SessionSummary.serializer()))
         }
         dao.replaceList(gateway.value, profile.key, filter.name, rows)
@@ -72,7 +74,8 @@ class OfflineCache(
         rows: List<SessionMessage>,
         rowsSessionId: String?,
     ) = quietly {
-        val newest = transcriptWindow(rows)
+        val previous = if (preserveAll) savedTranscript(gateway, profile, sessionId)?.rows.orEmpty() else emptyList()
+        val newest = if (preserveAll) mergeHistory(previous, rows) else transcriptWindow(rows)
         val sealed = newest.map { row ->
             seal(row, SessionMessage.serializer()).takeIf { it.size <= MAX_ROW_BYTES }
                 // Too big to read back (a huge tool output): kept without its text, which says so.
@@ -94,7 +97,7 @@ class OfflineCache(
         )
         val saved = sealed.takeLast(kept.size).mapIndexed { index, row -> SavedMessageRow(gateway.value, profile.key, sessionId, index, row) }
         dao.replaceTranscript(transcript, saved)
-        dao.transcriptsBeyond(MAX_TRANSCRIPTS).forEach { dao.forgetTranscript(it.gateway, it.profile, it.sessionId) }
+        if (!preserveAll) dao.transcriptsBeyond(MAX_TRANSCRIPTS).forEach { dao.forgetTranscript(it.gateway, it.profile, it.sessionId) }
     }
 
     /** Drops [sessionId] from the device: it was deleted, or the gateway no longer has it. */
@@ -143,6 +146,15 @@ class OfflineCache(
 
         /** What a row too big to keep shows instead of its text. */
         const val TOO_BIG_NOTE = "(Too long to keep on this device. Hermes has the full text.)"
+
+        /** Stable wire IDs win; older servers without them use the complete row as a fallback. */
+        internal fun mergeHistory(old: List<SessionMessage>, fresh: List<SessionMessage>): List<SessionMessage> {
+            fun key(row: SessionMessage): Any = row.messageUid?.let { "uid:$it" }
+                ?: row.id?.let { "id:${row.sessionId.orEmpty()}:$it" } ?: row
+            val merged = LinkedHashMap<Any, SessionMessage>()
+            (old + fresh).forEach { merged[key(it)] = it }
+            return merged.values.toList()
+        }
 
         private val json = Json { ignoreUnknownKeys = true }
     }

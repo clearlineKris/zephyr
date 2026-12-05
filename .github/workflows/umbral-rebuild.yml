@@ -1,4 +1,4 @@
-name: Umbral rebuild
+name: Umbral guide rebuild
 
 on:
   pull_request:
@@ -26,24 +26,34 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d0b379e7b9869014ab3ea9d74d5d8878a32f763e
+          path: upgrade-baseline
+      - name: Build v1 upgrade baseline with the same test signing key
+        run: |
+          sed -i 's/applicationIdSuffix = ".rebuild"/applicationIdSuffix = ".guide"/' upgrade-baseline/androidApp/build.gradle.kts
+          cd upgrade-baseline
+          ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx3g" :androidApp:assembleRebuild
+          cp androidApp/build/outputs/apk/rebuild/androidApp-rebuild.apk /tmp/umbral-baseline.apk
       - name: Build preview and test persistent storage
         run: >
           ./gradlew --no-daemon
           -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
           -Dkotlin.daemon.jvmargs="-Xmx3g"
-          :androidApp:testDebugUnitTest :androidApp:assembleRebuild
+          -PappVersion=0.2.0 :androidApp:testDebugUnitTest :androidApp:assembleRebuild
       - name: Record APK provenance
         run: |
           mkdir -p umbral-artifact
-          cp androidApp/build/outputs/apk/rebuild/androidApp-rebuild.apk umbral-artifact/Umbral-rebuild-preview.apk
+          cp androidApp/build/outputs/apk/rebuild/androidApp-rebuild.apk umbral-artifact/Umbral-guide-preview.apk
           git rev-parse HEAD > umbral-artifact/source-commit.txt
-          sha256sum umbral-artifact/Umbral-rebuild-preview.apk > umbral-artifact/SHA256SUMS.txt
+          sha256sum umbral-artifact/Umbral-guide-preview.apk > umbral-artifact/SHA256SUMS.txt
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Install and exercise House navigation on Android
+      - name: Verify v1 upgrade and fresh installation on Android
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35
@@ -57,7 +67,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Umbral-rebuild-preview
+          name: Umbral-guide-preview
           path: |
             umbral-artifact/
             androidApp/build/reports/tests/testDebugUnitTest/

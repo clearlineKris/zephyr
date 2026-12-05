@@ -82,8 +82,23 @@ class GatewayConnection(
     private var url: GatewayUrl? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val idle = MutableStateFlow(false)
+    private var disabledEndpoints: Set<String> = emptySet()
+
+    /** An Oracle disconnect blocks reconnects without erasing readable local history. */
+    fun disableEndpoints(endpoints: Set<String>) {
+        disabledEndpoints = endpoints
+        if (url?.value in endpoints) {
+            stop()
+            _state.value = ConnectionState.Failed("Disconnected in Agent Oracle. Reconnect there to send again.")
+        }
+    }
 
     fun start(gateway: GatewayUrl) {
+        if (gateway.value in disabledEndpoints) {
+            stop()
+            _state.value = ConnectionState.Failed("Disconnected in Agent Oracle. Reconnect there to send again.")
+            return
+        }
         if (url == gateway && job?.isActive == true) return
         stop()
         url = gateway

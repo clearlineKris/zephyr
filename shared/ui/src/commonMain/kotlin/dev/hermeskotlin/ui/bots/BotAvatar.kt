@@ -40,6 +40,12 @@ fun BotAvatar(bot: Bot, picture: ByteArray?, modifier: Modifier = Modifier, size
 /** [BotAvatar] with its picture already decoded, for a face drawn many times over (above every reply). */
 @Composable
 fun DecodedBotAvatar(bot: Bot, bitmap: ImageBitmap?, modifier: Modifier = Modifier, size: Dp = 36.dp) {
+    FacetToken(bot, modifier, size)
+}
+
+/** Retained upstream renderer for source attribution and compatibility; Umbral uses saved Facets. */
+@Composable
+private fun LegacyBotAvatar(bot: Bot, bitmap: ImageBitmap?, modifier: Modifier = Modifier, size: Dp = 36.dp) {
     if (bitmap != null) {
         Image(
             bitmap,

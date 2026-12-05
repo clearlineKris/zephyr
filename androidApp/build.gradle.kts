@@ -96,8 +96,8 @@ android {
         // Separate install/data identity: rebuilding never asks the user to erase an existing signed app.
         create("rebuild") {
             initWith(getByName("debug"))
-            applicationIdSuffix = ".rebuild"
-            versionNameSuffix = "-umbral-rebuild"
+            applicationIdSuffix = ".guide"
+            versionNameSuffix = "-umbral-guide"
             matchingFallbacks += listOf("debug")
         }
         release {

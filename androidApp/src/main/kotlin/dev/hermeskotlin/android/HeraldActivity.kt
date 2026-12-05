@@ -20,6 +20,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import dev.hermeskotlin.android.umbral.UmbralNavigation
+import dev.hermeskotlin.android.umbral.disabledEndpoints
+import dev.hermeskotlin.core.gateway.SavedGateway
+import dev.hermeskotlin.core.gateway.GatewayRepository
+import dev.hermeskotlin.ui.bots.LocalFacetPreferences
+import dev.hermeskotlin.ui.bots.LocalFacetGateway
+import androidx.activity.viewModels
 import dev.hermeskotlin.android.umbral.Destination
 import dev.hermeskotlin.android.umbral.QuickChatBar
 import dev.hermeskotlin.android.umbral.StarsteelShell
@@ -68,11 +75,14 @@ import org.koin.android.ext.android.inject
 class HeraldActivity : FragmentActivity() {
 
     // The last theme shown, read synchronously so the window behind the first frame already matches it.
+    private val navigation by viewModels<UmbralNavigation>()
+
     private val windowPrefs by lazy { getSharedPreferences("window", MODE_PRIVATE) }
 
     private val host: ChatHost by inject()
     private val connection: GatewayConnection by inject()
     private val links: ChatLinks by inject()
+    private val gatewayRepository: GatewayRepository by inject()
     private val roomLinks: RoomLinks by inject()
     private val inboxLinks: InboxLinks by inject()
     private val settings: SettingsStore by inject()
@@ -112,16 +122,21 @@ class HeraldActivity : FragmentActivity() {
         askPhoneQuestionsInApp()
         bots.republishIfIconChanged()
         setContent {
-            var destination by rememberSaveable { mutableStateOf(Destination.Launch) }
+            var openGatewayUrl by rememberSaveable { mutableStateOf<String?>(null) }
+            var openGatewayProfile by rememberSaveable { mutableStateOf<String?>(null) }
+            var manageBots by rememberSaveable { mutableStateOf(false) }
             var openSettings by rememberSaveable { mutableStateOf(false) }
             var openGateways by rememberSaveable { mutableStateOf(false) }
             val pendingChat by links.pending.collectAsState()
             val pendingRoom by roomLinks.pending.collectAsState()
             val pendingInbox by inboxLinks.pending.collectAsState()
             LaunchedEffect(pendingChat, pendingRoom, pendingInbox) {
-                if (pendingChat != null || pendingRoom != null || pendingInbox != null) destination = Destination.Chats
+                if (pendingChat != null || pendingRoom != null || pendingInbox != null) navigation.navigate(Destination.Chats)
             }
             val locked by appLock.locked.collectAsState()
+            val savedGateways by gatewayRepository.list.collectAsState()
+            val agentConnections by app.starsteel.agents.collectAsState()
+            LaunchedEffect(agentConnections) { connection.disableEndpoints(agentConnections.disabledEndpoints()) }
             val asked by PhoneConfirmations.asking.collectAsState()
             val question = asked.firstOrNull()?.let { q ->
                 PhoneQuestion(
@@ -132,7 +147,8 @@ class HeraldActivity : FragmentActivity() {
                     deny = { PhoneConfirmations.deny(q.key) },
                 )
             }
-            CompositionLocalProvider(LocalUriHandler provides remember { browser }) {
+            CompositionLocalProvider(LocalUriHandler provides remember { browser }, LocalFacetPreferences provides app.starsteel,
+                LocalFacetGateway provides savedGateways.currentUrl.orEmpty()) {
                 App(
                     appVersion = BuildConfig.VERSION_NAME,
                     releasesRepo = BuildConfig.RELEASES_REPO,
@@ -145,17 +161,21 @@ class HeraldActivity : FragmentActivity() {
                     phoneQuestion = question,
                     openSettings = openSettings,
                     openGateways = openGateways,
-                    onNavigationHandled = { openSettings = false; openGateways = false },
+                    onNavigationHandled = { openSettings = false; openGateways = false; openGatewayUrl = null; openGatewayProfile = null; manageBots = false },
+                    openGateway = openGatewayUrl?.let { url -> savedGateways.gateways.firstOrNull { it.url == url } ?: SavedGateway(url) },
+                    openGatewayProfile = openGatewayProfile,
+                    manageBots = manageBots,
                     quickChatBar = { state, start, visibility -> QuickChatBar(state, start, visibility) },
                     shell = { chat ->
                         StarsteelShell(
                             store = app.starsteel,
-                            destination = destination,
-                            onDestination = { destination = it },
+                            navigation = navigation,
+                            onOpenGateway = { gateway, profile -> openGatewayUrl = gateway.url; openGatewayProfile = profile; navigation.navigate(Destination.Chats) },
+                            onManageBots = { manageBots = true; navigation.navigate(Destination.Chats) },
                             onHermesSetup = { openGateways = true },
                             onAppSettings = { openSettings = true },
                             onSendToHermes = { text ->
-                                destination = Destination.Chats
+                                navigation.navigate(Destination.Chats)
                                 links.newChat(ComposeDraft(text = text, start = dev.hermeskotlin.core.chat.DraftStart.Typing))
                             },
                             chat = chat,

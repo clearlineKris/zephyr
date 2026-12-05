@@ -57,6 +57,11 @@ import dev.hermeskotlin.core.bots.Bot
 import dev.hermeskotlin.core.chat.DraftStart
 import dev.hermeskotlin.core.chat.ComposeDraft
 import dev.hermeskotlin.ui.bots.BotEditor
+import dev.hermeskotlin.core.bots.FacetIdentity
+import dev.hermeskotlin.core.bots.FacetCut
+import dev.hermeskotlin.core.bots.facetIdentity
+import dev.hermeskotlin.core.bots.parseCssColor
+import dev.hermeskotlin.ui.bots.LocalFacetPreferences
 import dev.hermeskotlin.ui.bots.BotFaces
 import dev.hermeskotlin.designsystem.components.Dialog
 import dev.hermeskotlin.designsystem.components.Button
@@ -166,6 +171,9 @@ fun App(
     shell: @Composable (@Composable () -> Unit) -> Unit = { it() },
     openGateways: Boolean = false,
     openSettings: Boolean = false,
+    openGateway: SavedGateway? = null,
+    openGatewayProfile: String? = null,
+    manageBots: Boolean = false,
     onNavigationHandled: () -> Unit = {},
     quickChatBar: (@Composable (QuickChatState, (QuickChatRecipient, String) -> Unit, (Boolean) -> Unit) -> Unit)? = null,
 ) {
@@ -207,7 +215,7 @@ fun App(
                     if (locked) {
                         AppLockCover(onUnlock)
                     } else {
-                        shell { Routes(openGateways, openSettings, onNavigationHandled, quickChatBar) }
+                        shell { Routes(openGateways, openSettings, openGateway, openGatewayProfile, manageBots, onNavigationHandled, quickChatBar) }
                         PhoneQuestionDialog(phoneQuestion)
                     }
                 }
@@ -326,11 +334,25 @@ private fun callErrorText(error: CallError): String = when (error) {
 private fun Routes(
     openGateways: Boolean,
     openSettings: Boolean,
+    openGateway: SavedGateway?,
+    openGatewayProfile: String?,
+    manageBots: Boolean,
     onNavigationHandled: () -> Unit,
     quickChatBar: (@Composable (QuickChatState, (QuickChatRecipient, String) -> Unit, (Boolean) -> Unit) -> Unit)?,
 ) {
     val app: AppViewModel = koinViewModel()
     val route by app.route.collectAsStateWithLifecycle()
+    LaunchedEffect(openGateway?.url) {
+        openGateway?.let { app.onGatewayChosen(it) }
+    }
+    LaunchedEffect(route, openGateway?.url, openGatewayProfile) {
+        val pending = openGateway ?: return@LaunchedEffect
+        if (route is Route.Chat && route.gateway.url == pending.url) {
+            val profile = openGatewayProfile?.takeUnless { it == Bot.DEFAULT }
+            if (profile != null) app.switchProfile(profile, fresh = true)
+            onNavigationHandled()
+        }
+    }
     val callError by app.callError.collectAsStateWithLifecycle()
     val openingCall by app.openingCall.collectAsStateWithLifecycle()
 
@@ -411,7 +433,7 @@ private fun Routes(
             val chat: ChatViewModel = koinViewModel()
             SideEffect { boundChat.value = chat }
             Home(r, app, onOpenGateways = { gatewaysOpen = true }, onRevealChat = ::revealChat, chat = chat,
-                openSettings = openSettings, onSettingsOpened = onNavigationHandled, quickChatBar = quickChatBar)
+                openSettings = openSettings, onSettingsOpened = onNavigationHandled, quickChatBar = quickChatBar, manageBots = manageBots)
         }
     }
 
@@ -501,10 +523,22 @@ private fun Home(
     route: Route.Chat, app: AppViewModel, onOpenGateways: () -> Unit, onRevealChat: () -> Unit, chat: ChatViewModel,
     openSettings: Boolean, onSettingsOpened: () -> Unit,
     quickChatBar: (@Composable (QuickChatState, (QuickChatRecipient, String) -> Unit, (Boolean) -> Unit) -> Unit)?,
+    manageBots: Boolean,
 ) {
     val chatState by chat.state.collectAsStateWithLifecycle()
     val untitled = stringResource(Res.string.app_untitled_session)
     val sidebar = rememberSidebarState()
+    val facetPreferences = LocalFacetPreferences.current
+    val appDrawer = LocalAppDrawer.current
+    val appShortcuts = LocalShortcuts.current
+    LaunchedEffect(Unit) { if (appDrawer != null) sidebar.close() }
+    LaunchedEffect(manageBots) {
+        if (manageBots) {
+            sidebar.open()
+            appShortcuts.fire(Shortcut.Go(SidebarPage.Bots))
+            onSettingsOpened()
+        }
+    }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     // Open again after a language picked in Settings redraws the screens.
@@ -664,6 +698,7 @@ private fun Home(
     // the foreground; that keeps the gateway's live list polled then (every 10 s, as while the sidebar shows), and
     // never in the background.
     val sessions: SessionsViewModel = koinViewModel()
+    val recentChats by sessions.state.collectAsStateWithLifecycle()
     // The chats as the sidebar lists them: deleting the open chat, from there or its options, opens the one listed
     // in its place, and a new chat only when none is left.
     val shownChats = remember { ShownChats() }
@@ -922,19 +957,20 @@ private fun Home(
                 }
                 openRoom != null -> RoomScreen(
                     viewModel = rooms,
-                    onOpenSidebar = { scope.launch { sidebar.toggle() } },
+                    onOpenSidebar = appDrawer ?: { scope.launch { sidebar.toggle() } },
                     onBack = rooms::close,
                     onOpenFile = openRoomFile,
                     keysEnabled = !settingsOpen && pluginUrl == null && editing == null,
                 )
                 desktopRoom != null -> DesktopRoomScreen(
                     room = desktopRoom,
-                    onOpenSidebar = { scope.launch { sidebar.toggle() } },
+                    onOpenSidebar = appDrawer ?: { scope.launch { sidebar.toggle() } },
                     onBack = { openDesktopRoom = null },
                     onOpenFile = openRoomFile,
                 )
                 // Rooms draw their own transcripts, each bot under its own name; only the chat has one speaker.
                 else -> ProvideReplySpeaker(speaker) {
+                    val showHub = quickChatBar != null && route.target.storedSessionId == null && openSessionId == null && route.target.draft == null
                     Column(Modifier.fillMaxSize()) {
                         quickChatBar?.invoke(
                             QuickChatState(
@@ -947,6 +983,10 @@ private fun Home(
                                 activeName = route.target.bot?.label ?: route.target.profile,
                                 activeModel = chatState.model,
                                 activeProvider = chatState.provider,
+                                showHub = showHub,
+                                threadId = chatState.storedSessionId ?: route.target.storedSessionId,
+                                recent = recentChats.sessions,
+                                onOpenRecent = { recent -> app.openSession(recent.id, recent.displayTitle); closeDrawerToChat() },
                             ),
                             { recipient, text ->
                                 val draft = ComposeDraft(text = text.takeIf(String::isNotBlank),
@@ -959,10 +999,10 @@ private fun Home(
                             },
                             { quickChatOpen = it },
                         )
-                        Box(Modifier.weight(1f)) {
+                        if (!showHub) Box(Modifier.weight(1f)) {
                             ChatScreen(
                                 target = route.target,
-                                onOpenSidebar = { scope.launch { sidebar.toggle() } },
+                                onOpenSidebar = appDrawer ?: { scope.launch { sidebar.toggle() } },
                                 onNewChat = app::newChat,
                                 onOpenMenu = openSessionId?.let {
                                     { button ->
@@ -1099,12 +1139,18 @@ private fun Home(
             onBack = { editing = null },
             onCreate = { draft ->
                 bots.create(draft, onDone = { editing = null }) { bot, id ->
+                    facetPreferences?.saveIdentity(route.gateway.url, bot.name, FacetIdentity(draft.facetCut ?: FacetCut.Hex, draft.color?.let(::parseCssColor) ?: 0x8B5CF6))
                     app.openBotChat(bot, id)
                     closeDrawer()
                 }
             },
             onSave = { description, soul, look, photo ->
-                target.bot?.let { bot -> bots.save(bot, description, soul, look, photo) { editing = null } }
+                target.bot?.let { bot -> bots.save(bot, description, soul, look, photo) {
+                    val cut = look["umbralFacet"]?.toString()?.trim('"')?.let { name -> FacetCut.entries.firstOrNull { it.name.equals(name, true) } } ?: bot.facetIdentity().cut
+                    val color = look["color"]?.toString()?.trim('"')?.let(::parseCssColor) ?: bot.facetIdentity().color
+                    facetPreferences?.saveIdentity(route.gateway.url, bot.name, FacetIdentity(cut, color))
+                    editing = null
+                } }
             },
             live = live,
             onPickModel = { pickingModel = true },

@@ -1,4 +1,4 @@
-"""Exercise the installed app's real offline shell; no gateway or user credentials required."""
+"""Fresh-install and same-signature v1 upgrade checks against real Android UI."""
 import json
 import re
 import subprocess
@@ -6,9 +6,9 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-PACKAGE = "dev.herald.android.rebuild"
+PACKAGE = "dev.herald.android.guide"
 ACTIVITY = PACKAGE + "/dev.hermeskotlin.android.HeraldActivity"
-APK = "umbral-artifact/Umbral-rebuild-preview.apk"
+APK = "umbral-artifact/Umbral-guide-preview.apk"
 checks = []
 
 
@@ -19,8 +19,7 @@ def adb(*args):
 def nodes():
     try:
         adb("shell", "uiautomator", "dump", "/sdcard/umbral-window.xml")
-        raw = adb("shell", "cat", "/sdcard/umbral-window.xml")
-        return list(ET.fromstring(raw).iter("node"))
+        return list(ET.fromstring(adb("shell", "cat", "/sdcard/umbral-window.xml")).iter("node"))
     except (subprocess.CalledProcessError, ET.ParseError):
         return []
 
@@ -52,40 +51,81 @@ def click(label=None, editable=False):
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
 
+def reveal(label):
+    for _ in range(6):
+        if find(label) is not None:
+            return
+        adb("shell", "input", "swipe", "540", "1900", "540", "650", "350")
+    raise AssertionError("Cannot scroll to " + label)
+
+
+def nav(label):
+    click("Open navigation drawer")
+    wait(label)
+    click(label)
+
+
+def launch():
+    adb("shell", "am", "start", "-n", ACTIVITY)
+
+
+def shot(name):
+    data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True, timeout=20).stdout
+    Path("umbral-artifact/" + name + ".png").write_bytes(data)
+
+
 try:
-    adb("install", "-r", APK)
+    # Both APKs are built in this job with the same debug key and package. Never erase data to make an upgrade pass.
+    adb("install", "-r", "/tmp/umbral-baseline.apk")
     adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
-    adb("shell", "am", "start", "-n", ACTIVITY)
+    launch()
     wait("Your House, in motion.")
-    click("House")
-    wait("The House")
-    click("Krismaxxing")
-    wait("Capture for KMX")
-    click("Capture for KMX")
-    wait("Quick Capture")
-    click(editable=True)
-    adb("shell", "input", "text", "Recovered%scapture")
-    adb("shell", "input", "keyevent", "4")
-    click("Save capture")
-    wait("Recovered capture")
-    click("Notes")
-    wait("Notes & tasks")
-    wait("Recovered capture")
+    click("House"); wait("The House"); click("Krismaxxing")
+    wait("Capture for KMX"); click("Capture for KMX"); wait("Quick Capture")
+    click(editable=True); adb("shell", "input", "text", "Upgrade%ssurvivor")
+    adb("shell", "input", "keyevent", "4"); click("Save capture"); wait("Upgrade survivor")
     adb("shell", "am", "force-stop", PACKAGE)
-    adb("shell", "am", "start", "-n", ACTIVITY)
-    wait("Your House, in motion.")
-    click("Notes")
-    wait("Recovered capture")
-    click("Calendar")
-    wait("Your notes and tasks, by day.")
-    click("Chats")
-    wait("Chats · Starsteel House")
-    click("House")
-    wait("The House")
+    adb("install", "-r", APK)
+    launch(); wait("Today"); wait("Quick Entry")
+    # This is the old record, displayed by the upgraded helper and shell.
+    reveal("Upgrade survivor"); wait("Upgrade survivor")
+    checks.append("same-signature upgrade preserved v1 capture")
+    nav("House"); wait("One House. Four realms. Eighteen subrealms.")
+    click("Krismaxxing"); wait("Open KMX"); wait("IDN · Identity & Reflection")
+    adb("shell", "input", "keyevent", "4")
+    wait("One House. Four realms. Eighteen subrealms.")
+    shot("house")
+    nav("ON90 Switch Board"); wait("Browse the same House records through a different lens.")
+    wait("Core"); wait("Move"); wait("Form"); wait("Go"); wait("Seed")
+    nav("Agents"); wait("Agent Oracle"); wait("Add endpoint"); click("Add endpoint")
+    wait("Review connection"); wait("Test & install")
+    adb("shell", "input", "keyevent", "4")
+    nav("Settings"); wait("About Umbral"); click("About Umbral")
+    wait("Zephyr"); wait("Kyllene"); reveal("Herald"); wait("Herald"); shot("about")
+    # A separate clean-data pass exercises first run and saved drafts.
+    adb("shell", "pm", "clear", PACKAGE)
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    launch(); wait("Quick Entry"); shot("launch")
+    click(editable=True); adb("shell", "input", "text", "Restored%sdraft")
+    adb("shell", "input", "keyevent", "4")
+    adb("shell", "am", "force-stop", PACKAGE); launch(); wait("Restored draft")
+    click("Save to Inbox")
+    nav("Inbox"); wait("Capture first. Route it when you are ready."); wait("Restored draft")
+    click("Restored draft"); wait("Save record"); reveal("Pin record"); click("Pin record")
+    adb("shell", "input", "keyevent", "4")
+    nav("Calendar"); wait("Xanadu and House remain independent.")
+    nav("Launch"); reveal("Pinned"); wait("Pinned"); wait("Restored draft")
+    # Large text and narrow width: all destinations and dismissal still work.
+    adb("shell", "settings", "put", "system", "font_scale", "1.3")
+    adb("shell", "wm", "size", "900x2000")
+    nav("House"); wait("One House. Four realms. Eighteen subrealms."); shot("house-large-text")
+    nav("Chats"); wait("Chats")
+    nav("Launch"); wait("Quick Entry")
     crash = adb("logcat", "-d", "-b", "crash")
     if "FATAL EXCEPTION" in crash:
         raise AssertionError(crash)
-    print("Installed APK passed navigation, capture, process restart, and persistence checks.")
+    print("PASS: upgrade, fresh install, drawer, capsules, ON90, draft, Inbox, pins, calendar, About, and narrow large-text navigation.")
 finally:
-    Path("umbral-artifact/device-checks.json").write_text(json.dumps({"passed_visible_checks": checks}, indent=2))
+    Path("umbral-artifact/device-checks.json").write_text(json.dumps({"package": PACKAGE, "api":35,"passed_visible_checks":checks,"live_gateway":"not verified; no Tailnet route on runner","talkback":"labels tested; spoken order requires device review"}, indent=2))
     Path("umbral-artifact/device-logcat.txt").write_text(adb("logcat", "-d", "-t", "500"))
+    shot("last-screen")

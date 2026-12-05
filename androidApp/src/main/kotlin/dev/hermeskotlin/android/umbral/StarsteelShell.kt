@@ -1,318 +1,468 @@
 package dev.hermeskotlin.android.umbral
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import dev.hermeskotlin.android.BuildConfig
+import dev.hermeskotlin.core.gateway.SavedGateway
 import dev.hermeskotlin.ui.LocalAppSettings
+import dev.hermeskotlin.ui.LocalAppDrawer
+import dev.hermeskotlin.ui.LocalShortcuts
+import dev.hermeskotlin.ui.Shortcut
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal enum class Destination(val label: String) { Launch("Launch"), House("House"), Chats("Chats"), Calendar("Calendar"), Notes("Notes") }
-private data class Realm(val code: String, val title: String, val detail: String, val color: Color)
-private val realms = listOf(
-    Realm("TVK", "Personal", "Your personal umbrella", Color(0xFF33B9EB)),
-    Realm("68L", "Consulting", "RMX · CLD · PUB · LAB", Color(0xFFB794FF)),
-    Realm("P95", "Creative", "Formats, stories, and worlds", Color(0xFFFF9866)),
-    Realm("67V", "Media & production", "Make the work visible", Color(0xFFFF68AB)),
-    Realm("WTHK", "Withak Stack", "Tools, systems, and builds · TVK", Color(0xFF6ED9B0)),
-    Realm("KMX", "Krismaxxing", "Life, care, and momentum · TVK", Color(0xFFE8D56F)),
-)
-private val stages = listOf("Core", "Move", "Form", "Go", "Seed")
-private val ink = Color(0xFF0D0F14)
-private val panel = Color(0xFF191D27)
-private val blue = Color(0xFF8EA9FF)
-private val muted = Color(0xFFB5BED1)
+internal val HouseInk = Color(0xFF09090C)
+internal val HousePanel = Color(0xFF17171D)
+internal val HouseViolet = Color(0xFFB58BE9)
+internal val HouseMuted = Color(0xFFB7B1C4)
 
-/** The House owns its navigation; capture and the Hermes sidebar cannot replace it. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun StarsteelShell(
-    store: StarsteelStore,
-    destination: Destination,
-    onDestination: (Destination) -> Unit,
-    onHermesSetup: () -> Unit,
-    onAppSettings: () -> Unit,
-    onSendToHermes: (String) -> Unit,
-    chat: @Composable () -> Unit,
+    store: StarsteelStore, navigation: UmbralNavigation,
+    onHermesSetup: () -> Unit, onAppSettings: () -> Unit,
+    onOpenGateway: (SavedGateway, String?) -> Unit, onManageBots: () -> Unit,
+    onSendToHermes: (String) -> Unit, chat: @Composable () -> Unit,
 ) {
     val entries by store.entries.collectAsState()
-    val captures = LocalAppSettings.current.quickCaptures
+    val destinationName by navigation.destination.collectAsState()
+    val destination = Destination.valueOf(destinationName)
+    val realmCode by navigation.realm.collectAsState()
+    val subsection by navigation.subsection.collectAsState()
+    val recordId by navigation.record.collectAsState()
+    val capsuleId by navigation.capsule.collectAsState()
+    val selectedDay by navigation.selectedDay.collectAsState()
+    val selectedStage by navigation.stage.collectAsState()
+    val drawerRequested by navigation.drawer.collectAsState()
+    val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var importError by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(captures) {
-        runCatching { store.importCaptures(captures) }.onFailure { importError = "Older notes could not be loaded. They remain in app settings." }
-    }
-    var selectedRealm by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedDay by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    var stage by rememberSaveable { mutableStateOf<String?>(null) }
-    var search by rememberSaveable { mutableStateOf("") }
-    var captureOpen by rememberSaveable { mutableStateOf(false) }
-    var draft by rememberSaveable { mutableStateOf("") }
-    var captureRealm by rememberSaveable { mutableStateOf("TVK") }
-    var captureStage by rememberSaveable { mutableStateOf("Seed") }
-    var task by rememberSaveable { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf<String?>(null) }
     val pages = rememberSaveableStateHolder()
-    BackHandler(enabled = destination != Destination.Launch || selectedRealm != null) {
-        if (selectedRealm != null) selectedRealm = null else onDestination(Destination.Launch)
+    val shortcuts = LocalShortcuts.current
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    val focus = remember { HouseRegistry.realms.associate { it.code to FocusRequester() } }
+    val captures = LocalAppSettings.current.quickCaptures
+    LaunchedEffect(captures) { runCatching { store.importCaptures(captures) }.onFailure { problem = "Older captures remain in settings; import could not finish." } }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); today = LocalDate.now() } }
+    LaunchedEffect(drawerRequested) { if (drawerRequested) drawer.open() else drawer.close() }
+    LaunchedEffect(drawer.currentValue) { if (drawer.currentValue == DrawerValue.Closed) navigation.closeDrawer() }
+    BackHandler(enabled = drawerRequested || recordId != null || subsection != null || realmCode != null || destination != Destination.Launch || searchOpen) {
+        if (searchOpen) { searchOpen = false; search = "" } else navigation.back()
     }
-    val scheme = darkColorScheme(primary = blue, onPrimary = ink, background = ink, surface = panel,
-        onSurface = Color(0xFFF4F5FA), onBackground = Color(0xFFF4F5FA), secondary = Color(0xFFFFAD78))
-    MaterialTheme(colorScheme = scheme) {
-        Surface(color = ink, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Star(Modifier.size(28.dp).clickable { onDestination(Destination.Launch) })
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("UMBRAL", fontWeight = FontWeight.Bold, fontSize = 20.sp, letterSpacing = 3.sp)
-                        Text(destination.label + " · Starsteel House", color = muted, fontSize = 11.sp)
+    fun go(target: Destination) { search = ""; searchOpen = false; navigation.navigate(target) }
+    fun dismissCapsule(restore: Boolean) {
+        val was = capsuleId
+        navigation.showCapsule(null)
+        if (restore && was != null) scope.launch { withFrameNanos { }; runCatching { focus[was]?.requestFocus() } }
+    }
+    val colors = darkColorScheme(primary = HouseViolet, onPrimary = HouseInk, background = HouseInk, surface = HousePanel,
+        onSurface = Color(0xFFF4EFF9), onBackground = Color(0xFFF4EFF9), secondary = Color(0xFFE5C56F))
+    MaterialTheme(colorScheme = colors) {
+        CompositionLocalProvider(LocalAppDrawer provides { navigation.openDrawer() }) {
+            ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawerRequested, drawerContent = {
+                ModalDrawerSheet(drawerContainerColor = HousePanel, modifier = Modifier.widthIn(max = 320.dp)) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            UmbralOrbit(); Text("Umbral", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Destination.entries.forEach { target ->
+                            NavigationDrawerItem(selected = target == destination, onClick = { go(target) }, label = { Text(target.label) },
+                                icon = { if (target == Destination.SwitchBoard) On90Icon("Core") else if (target == Destination.House) StarsteelTile() else Text(when(target) {
+                                    Destination.Launch -> "L"; Destination.Inbox -> "I"; Destination.Calendar -> "C"; Destination.Chats -> "C"; Destination.Agents -> "A"; else -> "S"
+                                }, color = HouseViolet) },
+                                badge = if (target == Destination.Inbox) ({ Text(entries.count { it.inbox }.toString()) }) else null)
+                        }
                     }
-                    TextButton(onClick = { captureOpen = true }) { Text("Capture") }
                 }
-                HorizontalDivider(color = panel)
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    pages.SaveableStateProvider(destination.name) {
-                    when (destination) {
-                        Destination.Chats -> chat()
-                        Destination.House -> Page {
-                            if (selectedRealm == null) {
-                                Heading("The House", "Choose a realm. Your work stays connected.")
-                                realms.forEach { realm ->
-                                    Card(onClick = { selectedRealm = realm.code }, colors = CardDefaults.cardColors(containerColor = panel)) {
-                                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(60.dp).clip(RoundedCornerShape(15.dp)).background(realm.color), contentAlignment = Alignment.Center) {
-                                                Text(realm.code, color = ink, fontWeight = FontWeight.Black, fontSize = if (realm.code.length > 3) 14.sp else 18.sp)
+            }) {
+                Surface(color = HouseInk, modifier = Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = navigation::openDrawer, modifier = Modifier.semantics { contentDescription = "Open navigation drawer" }) { Text("☰", fontSize = 23.sp) }
+                            UmbralOrbit(size = 22.dp)
+                            Text(if (destination == Destination.Launch) "Starsteel Launch" else destination.label,
+                                fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(start = 9.dp))
+                            TextButton(onClick = {
+                                if (destination != Destination.Chats || !shortcuts.fire(Shortcut.SearchChats)) searchOpen = !searchOpen
+                            }) { Text("Search", fontSize = 12.sp) }
+                        }
+                        HorizontalDivider(color = HousePanel)
+                        if (searchOpen) OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Search Umbral") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            pages.SaveableStateProvider(destination.name) {
+                                val record = recordId?.let { id -> entries.firstOrNull { it.id == id } }
+                                when {
+                                    recordId != null && record == null -> HousePage { Text("This record is unavailable."); TextButton(onClick = navigation::back) { Text("Back") } }
+                                    record != null -> key(record.id) { RecordEditor(record, store, onBack = navigation::back, send = onSendToHermes) }
+                                    search.isNotBlank() && destination != Destination.Agents -> HousePage {
+                                        HouseHeading("Search", "Matching local records")
+                                        RecordRows(entries.filter { it.text.contains(search, true) || it.realm.contains(search, true) || it.subsection?.contains(search, true) == true }, navigation::openRecord)
+                                    }
+                                    destination == Destination.Chats -> chat()
+                                    destination == Destination.Agents -> AgentOracle(store, search, onOpenGateway, onManageBots)
+                                    destination == Destination.Settings -> SettingsPage(subsection == "about", onAbout = navigation::about,
+                                        onBack = navigation::back, onConnections = { go(Destination.Chats); onHermesSetup() },
+                                        onSettings = { go(Destination.Chats); onAppSettings() }, onAgents = { go(Destination.Agents) })
+                                    destination == Destination.Launch -> HousePage {
+                                        Text("Today", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                                        WeekCalendar(selectedDay, entries, navigation::selectDay)
+                                        QuickEntry(store, selectedDay)
+                                        HouseHeading("Agenda", LocalDate.parse(selectedDay).format(DateTimeFormatter.ofPattern("EEEE, MMMM d")))
+                                        RecordRows(entries.filter { it.day == selectedDay }, navigation::openRecord)
+                                        HouseHeading("Pinned", "Your shortcuts, in your order")
+                                        val pins = entries.filter { it.pinOrder != null }.sortedBy { it.pinOrder }
+                                        if (pins.isEmpty()) Text("Pin a record from its detail page.", color = HouseMuted)
+                                        pins.forEach { pin ->
+                                            RecordCard(pin, { navigation.openRecord(pin.id) }) {
+                                                TextButton(onClick = { scope.launch { store.movePin(pin.id, -1) } }) { Text("Up") }
+                                                TextButton(onClick = { scope.launch { store.movePin(pin.id, 1) } }) { Text("Down") }
                                             }
-                                            Column(Modifier.padding(start = 14.dp)) {
-                                                Text(realm.title, fontWeight = FontWeight.Bold)
-                                                Text(realm.detail, color = muted, fontSize = 12.sp)
+                                        }
+                                        problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                    }
+                                    destination == Destination.Calendar -> HousePage {
+                                        HouseHeading("Calendar", "Xanadu and House remain independent.")
+                                        WeekCalendar(selectedDay, entries, navigation::selectDay)
+                                        TextButton(onClick = { navigation.selectDay(today.toString()) }) { Text("Today") }
+                                        HouseHeading("Agenda", selectedDay)
+                                        RecordRows(entries.filter { it.day == selectedDay }, navigation::openRecord)
+                                    }
+                                    destination == Destination.Inbox -> HousePage {
+                                        HouseHeading("Inbox", "Capture first. Route it when you are ready.")
+                                        RecordRows(entries.filter { it.inbox }, navigation::openRecord)
+                                    }
+                                    destination == Destination.SwitchBoard -> HousePage {
+                                        HouseHeading("ON90 Switch Board", "Browse the same House records through a different lens.")
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            on90Stages.forEach { stage -> FilterChip(selected = stage == selectedStage, onClick = { navigation.selectStage(stage) },
+                                                label = { Text(stage) }, leadingIcon = { On90Icon(stage, size = 19.dp) }) }
+                                        }
+                                        RecordRows(entries.filter { it.stage == selectedStage }, navigation::openRecord)
+                                    }
+                                    destination == Destination.House -> HousePage {
+                                        if (realmCode == null) {
+                                            HouseHeading("House", "One House. Four realms. Eighteen subrealms.")
+                                            HouseRegistry.realms.forEach { realm ->
+                                                Card(onClick = { navigation.showCapsule(realm.code) }, colors = CardDefaults.cardColors(containerColor = HousePanel),
+                                                    modifier = Modifier.focusRequester(focus.getValue(realm.code)).focusable()) {
+                                                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        RealmBadge(realm.code, size = 56.dp)
+                                                        Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                            Text(realm.name, fontWeight = FontWeight.Bold)
+                                                            Text(realm.purpose, fontSize = 12.sp, color = HouseMuted)
+                                                        }
+                                                    }
+                                                }
                                             }
+                                        } else {
+                                            TextButton(onClick = navigation::back) { Text(if (subsection == null) "All realms" else "Realm overview") }
+                                            val realm = HouseRegistry.realm(realmCode)
+                                            val section = HouseRegistry.sections.firstOrNull { it.code == subsection }
+                                            HouseHeading(section?.name ?: realm?.name ?: realmCode.orEmpty(), section?.purpose ?: realm?.purpose.orEmpty())
+                                            if (section?.code == "RMX") RealmBadge("RMX", size = 42.dp)
+                                            HouseRegistry.children(realmCode.orEmpty(), subsection).forEach { child ->
+                                                Card(onClick = { navigation.openRealm(realmCode.orEmpty(), child.code) }, colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+                                                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                        Text("${child.code} · ${child.name}", fontWeight = FontWeight.Bold)
+                                                        Text(child.purpose, color = HouseMuted, fontSize = 12.sp)
+                                                    }
+                                                }
+                                            }
+                                            RecordRows(entries.filter { it.realm == realmCode && (subsection == null || it.subsection == subsection) }, navigation::openRecord)
                                         }
                                     }
                                 }
-                            } else {
-                                val realm = realms.first { it.code == selectedRealm }
-                                TextButton(onClick = { selectedRealm = null }) { Text("All realms") }
-                                Heading(realm.title, realm.detail)
-                                Button(onClick = { captureRealm = realm.code; captureOpen = true }) { Text("Capture for ${realm.code}") }
-                                EntryList(entries.filter { it.realm == realm.code }, store, onSendToHermes)
                             }
                         }
-                        Destination.Calendar -> Page {
-                            Heading("Calendar", "Your notes and tasks, by day.")
-                            val day = LocalDate.parse(selectedDay)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { selectedDay = day.minusWeeks(1).toString() }) { Text("Earlier") }
-                                Text(day.format(DateTimeFormatter.ofPattern("MMM d, yyyy")), fontWeight = FontWeight.Bold)
-                                TextButton(onClick = { selectedDay = day.plusWeeks(1).toString() }) { Text("Later") }
+                        HorizontalDivider(color = HousePanel)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            listOf(Destination.Launch, Destination.Agents, Destination.Chats).forEach { target ->
+                                TextButton(onClick = { go(target) }) { Text(target.label, color = if (destination == target) HouseViolet else HouseMuted) }
                             }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                (-3L..3L).forEach { offset ->
-                                    val date = day.plusDays(offset)
-                                    FilterChip(selected = date == day, onClick = { selectedDay = date.toString() },
-                                        label = { Text(date.format(DateTimeFormatter.ofPattern("EEE d"))) })
-                                }
-                            }
-                            TextButton(onClick = { selectedDay = LocalDate.now().toString() }) { Text("Today") }
-                            Button(onClick = { captureOpen = true }) { Text("Add for this day") }
-                            EntryList(entries.filter { it.day == selectedDay }, store, onSendToHermes)
-                        }
-                        Destination.Notes -> Page {
-                            Heading("Notes & tasks", "Every capture. Kept until you choose what comes next.")
-                            OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Search notes") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            EntryList(entries.filter { search.isBlank() || it.text.contains(search, true) || it.realm.contains(search, true) }, store, onSendToHermes)
-                        }
-                        Destination.Launch -> Page {
-                            Heading("Your House, in motion.", LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d")))
-                            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
-                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("A place to put the next thing.", fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                                    Text("Capture a thought, name its realm, then choose where it goes.", color = muted)
-                                    Button(onClick = { captureOpen = true }) { Text("New capture") }
-                                }
-                            }
-                            Text("ON90 · Switch Board", fontWeight = FontWeight.Bold)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                stages.forEach { label -> FilterChip(selected = stage == label, onClick = { stage = label.takeUnless { stage == it } }, label = { Text(label) }) }
-                            }
-                            Text(if (stage == null) "Today" else "$stage · Today", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            EntryList(entries.filter { it.day == LocalDate.now().toString() && (stage == null || it.stage == stage) }, store, onSendToHermes)
-                            HorizontalDivider(color = panel)
-                            Text("Hermes", fontWeight = FontWeight.Bold)
-                            Text("Connect your gateway for chats, models, and bots.", color = muted)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { onDestination(Destination.Chats); onHermesSetup() }) { Text("Connections") }
-                                TextButton(onClick = { onDestination(Destination.Chats); onAppSettings() }) { Text("Chat settings") }
-                            }
-                            importError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                        }
-                    }
-                    }
-                }
-                HorizontalDivider(color = panel)
-                Row(Modifier.fillMaxWidth().background(panel).padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Destination.entries.forEach { target ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable {
-                            selectedRealm = null
-                            onDestination(target)
-                        }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(if (target == destination) blue else Color.Transparent))
-                            Spacer(Modifier.height(5.dp))
-                            Text(target.label, color = if (target == destination) blue else muted, fontSize = 11.sp,
-                                fontWeight = if (target == destination) FontWeight.Bold else FontWeight.Normal)
                         }
                     }
                 }
             }
         }
-        if (captureOpen) ModalBottomSheet(
-            onDismissRequest = { if (!saving) captureOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Quick Capture", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Note or directive") }, minLines = 2, maxLines = 6)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !task, onClick = { task = false }, label = { Text("Note") })
-                    FilterChip(selected = task, onClick = { task = true }, label = { Text("Task") })
+        capsuleId?.let { code -> HouseRegistry.realm(code)?.let { realm ->
+            Dialog(onDismissRequest = { dismissCapsule(true) }) {
+                Surface(shape = RoundedCornerShape(24.dp), color = HousePanel) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(40.dp)).background(Brush.verticalGradient(listOf(realm.color.copy(alpha = .9f), realm.color.copy(alpha = .24f)))).padding(20.dp), contentAlignment = Alignment.Center) {
+                            Text(realm.code, color = if (realm.code == "68L") HouseInk else Color(0xFFFFE7AB), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 30.sp)
+                        }
+                        Text(realm.name, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text(realm.purpose, color = HouseMuted)
+                        if (realm.code == "STRL") {
+                            TextButton(onClick = { dismissCapsule(false); go(Destination.Launch) }) { Text("Starsteel Launch · Calendar, capture, and agenda") }
+                            TextButton(onClick = { dismissCapsule(false); go(Destination.SwitchBoard) }) { Text("ON90 Switch Board · Browse by lens") }
+                        } else HouseRegistry.children(realm.owner).forEach { child ->
+                            TextButton(onClick = { dismissCapsule(false); navigation.openRealm(realm.owner, child.code) }) {
+                                Column(Modifier.fillMaxWidth()) { Text("${child.code} · ${child.name}"); Text(child.purpose, color = HouseMuted, fontSize = 11.sp) }
+                            }
+                        }
+                        Button(onClick = { dismissCapsule(false); navigation.openRealm(realm.owner) }, modifier = Modifier.fillMaxWidth()) { Text("Open ${realm.code}") }
+                        TextButton(onClick = { dismissCapsule(true) }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+                    }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    realms.forEach { realm -> FilterChip(selected = captureRealm == realm.code,
-                        onClick = { captureRealm = realm.code }, label = { Text(realm.code) }) }
+            }
+        } }
+    }
+}
+
+@Composable
+internal fun HousePage(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(15.dp), content = content)
+}
+@Composable
+internal fun HouseHeading(title: String, detail: String = "") {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+        if (detail.isNotBlank()) Text(detail, color = HouseMuted, fontSize = 12.sp)
+    }
+}
+@Composable
+internal fun RealmBadge(code: String, size: androidx.compose.ui.unit.Dp = 24.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * .19f)).background(HouseRegistry.color(code)).semantics { contentDescription = "House $code" }, contentAlignment = Alignment.Center) {
+        Text(code, color = if (code == "68L" || code == "WTHK" || code == "RMX") HouseInk else Color.White,
+            fontSize = if (size < 30.dp) 7.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun WeekCalendar(selected: String, entries: List<HouseEntry>, select: (String) -> Unit) {
+    val day = LocalDate.parse(selected)
+    val monday = day.minusDays((day.dayOfWeek.value - 1).toLong())
+    Card(colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(day.format(DateTimeFormatter.ofPattern("MMMM yyyy")), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { select(day.minusWeeks(1).toString()) }) { Text("‹", fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "Previous week" }) }
+                TextButton(onClick = { select(day.plusWeeks(1).toString()) }) { Text("›", fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "Next week" }) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.width(43.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StarsteelTile(size = 25.dp)
+                    Text("Xanadu", color = HouseMuted, fontSize = 9.sp)
+                    Text("House", color = HouseMuted, fontSize = 9.sp)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    stages.forEach { label -> FilterChip(selected = captureStage == label, onClick = { captureStage = label }, label = { Text(label) }) }
+                repeat(7) { offset ->
+                    val date = monday.plusDays(offset.toLong())
+                    val records = entries.filter { it.day == date.toString() }
+                    val categories = Xanadu.entries.filter { c -> records.any { it.category == c.name } }
+                    val owners = HouseRegistry.realms.filter { it.code == it.owner && records.any { e -> e.realm == it.code } }
+                    val label = "${date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))}; Xanadu ${categories.joinToString { it.label }.ifEmpty { "unclassified" }}; House ${owners.joinToString { it.code }.ifEmpty { "unassigned" }}; ${records.size} records"
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (date == day) Color(0xFF362348) else Color.Transparent)
+                        .clickable { select(date.toString()) }.semantics(mergeDescendants = true) { contentDescription = label }.padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(date.format(DateTimeFormatter.ofPattern("EEE")), fontSize = 8.sp)
+                        Text(date.dayOfMonth.toString(), fontSize = 12.sp)
+                        Row(Modifier.height(12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            categories.take(2).forEach { c -> Box(Modifier.size(5.dp).clip(CircleShape).background(c.color)) }
+                            if (categories.size > 2) Text("+${categories.size - 2}", fontSize = 7.sp)
+                        }
+                        Column(Modifier.heightIn(min = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            owners.take(1).forEach { RealmBadge(it.code, size = 21.dp) }
+                            if (owners.size > 1) Text("+${owners.size - 1}", fontSize = 8.sp)
+                        }
+                    }
                 }
-                val day = if (destination == Destination.Calendar) selectedDay else LocalDate.now().toString()
-                Text("For $day", color = muted, fontSize = 12.sp)
-                saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Button(enabled = draft.isNotBlank() && !saving, onClick = {
-                    saving = true
-                    saveError = null
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickEntry(store: StarsteelStore, selectedDay: String) {
+    val scope = rememberCoroutineScope()
+    var text by rememberSaveable { mutableStateOf(store.draft("quick-entry")) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var realm by rememberSaveable { mutableStateOf("") }
+    var subsection by rememberSaveable { mutableStateOf<String?>(null) }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var stage by rememberSaveable { mutableStateOf("Seed") }
+    var day by rememberSaveable(selectedDay) { mutableStateOf(selectedDay) }
+    var task by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Card(colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Quick Entry", fontWeight = FontWeight.Bold)
+            OutlinedTextField(value = text, onValueChange = {
+                text = it
+                runCatching { store.saveDraft("quick-entry", it) }.onFailure { error = "The draft is on screen, but could not be stored yet." }
+            }, label = { Text("Capture something…") }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 5)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f)) { Text(if (expanded) "Less" else "Route & date") }
+                Button(enabled = text.isNotBlank() && !saving, onClick = {
+                    val captured = text
+                    saving = true; error = null
                     scope.launch {
                         try {
-                            store.add(draft, captureRealm, captureStage, day, task)
-                            draft = ""
-                            captureOpen = false
-                        } catch (_: Exception) { saveError = "Could not save. Your draft is still here." }
+                            store.add(captured, realm, stage, day, task, category, subsection, inbox = realm.isBlank())
+                            text = ""; store.saveDraft("quick-entry", "")
+                        } catch (_: Exception) { error = "Could not save. Your draft is still here. Check the date and try again." }
                         finally { saving = false }
                     }
-                }) { Text(if (saving) "Saving…" else "Save capture") }
+                }) { Text(if (saving) "Saving…" else if (realm.isBlank()) "Save to Inbox" else "Save entry") }
             }
+            if (expanded) {
+                Text("House ownership", color = HouseMuted, fontSize = 12.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    FilterChip(selected = realm.isBlank(), onClick = { realm = ""; subsection = null }, label = { Text("Unassigned") })
+                    HouseRegistry.realms.filter { it.code == it.owner }.forEach { r -> FilterChip(selected = realm == r.code,
+                        onClick = { realm = r.code; subsection = null }, label = { Text(r.code) }) }
+                }
+                if (realm.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    HouseRegistry.children(realm).forEach { section -> FilterChip(selected = subsection == section.code,
+                        onClick = { subsection = section.code.takeUnless { subsection == it } }, label = { Text(section.code) }) }
+                }
+                Text("Xanadu category · optional", color = HouseMuted, fontSize = 12.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Xanadu.entries.forEach { c -> FilterChip(selected = category == c.name, onClick = { category = c.name.takeUnless { category == it } },
+                        label = { Text(c.label) }, leadingIcon = { Box(Modifier.size(7.dp).clip(CircleShape).background(c.color)) }) }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    on90Stages.forEach { s -> FilterChip(selected = stage == s, onClick = { stage = s }, label = { Text(s) }, leadingIcon = { On90Icon(s, size = 16.dp) }) }
+                }
+                OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = task, onCheckedChange = { task = it }); Text("Task") }
+            }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }
 }
 
 @Composable
-private fun Page(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+private fun RecordRows(records: List<HouseEntry>, open: (String) -> Unit) {
+    if (records.isEmpty()) Text("Nothing here yet.", color = HouseMuted)
+    records.forEach { record -> key(record.id) { RecordCard(record, { open(record.id) }) } }
 }
-
 @Composable
-private fun Heading(title: String, detail: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 26.sp)
-        Text(detail, color = muted, fontSize = 13.sp)
+private fun RecordCard(record: HouseEntry, open: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+    Card(onClick = open, colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(record.text, maxLines = 3, overflow = TextOverflow.Ellipsis, textDecoration = if (record.done) TextDecoration.LineThrough else null)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                record.category?.let { c -> Xanadu.entries.firstOrNull { it.name == c }?.let { Box(Modifier.size(7.dp).clip(CircleShape).background(it.color)) } }
+                if (record.realm.isNotBlank()) RealmBadge(record.realm)
+                Text(listOfNotNull(record.subsection, record.stage, record.day).joinToString(" · "), fontSize = 10.sp, color = HouseMuted, modifier = Modifier.weight(1f))
+                actions()
+            }
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EntryList(entries: List<HouseEntry>, store: StarsteelStore, send: (String) -> Unit) {
+private fun RecordEditor(record: HouseEntry, store: StarsteelStore, onBack: () -> Unit, send: (String) -> Unit) {
     val scope = rememberCoroutineScope()
+    var text by rememberSaveable { mutableStateOf(record.text) }
+    var realm by rememberSaveable { mutableStateOf(record.realm) }
+    var section by rememberSaveable { mutableStateOf(record.subsection) }
+    var category by rememberSaveable { mutableStateOf(record.category) }
+    var stage by rememberSaveable { mutableStateOf(record.stage) }
+    var day by rememberSaveable { mutableStateOf(record.day) }
+    var task by rememberSaveable { mutableStateOf(record.task) }
+    var done by rememberSaveable { mutableStateOf(record.done) }
+    var inbox by rememberSaveable { mutableStateOf(record.inbox) }
     var error by remember { mutableStateOf<String?>(null) }
-    if (entries.isEmpty()) Text("No captures here yet.", color = muted)
-    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    entries.forEach { entry -> key(entry.id) {
-        Card(colors = CardDefaults.cardColors(containerColor = panel)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (entry.task) Checkbox(checked = entry.done, onCheckedChange = { done ->
-                        scope.launch {
-                            runCatching { store.setDone(entry.id, done) }.onFailure { error = "Could not update this task." }
-                        }
-                    })
-                    Text(entry.text, modifier = Modifier.weight(1f), textDecoration = if (entry.done) TextDecoration.LineThrough else null)
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${entry.realm} · ${entry.stage} · ${entry.day}", color = muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { send("[${entry.realm}] ${entry.text}") }) { Text("To Hermes", fontSize = 11.sp) }
-                }
-            }
+    HousePage {
+        TextButton(onClick = onBack) { Text("Back to records") }
+        HouseHeading("Record", "Changes keep this record's identity across House and ON90.")
+        OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Entry") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FilterChip(selected = realm.isBlank(), onClick = { realm = ""; section = null }, label = { Text("Unassigned") })
+            HouseRegistry.realms.filter { it.code == it.owner }.forEach { r -> FilterChip(selected = realm == r.code,
+                onClick = { realm = r.code; section = null }, label = { Text(r.code) }) }
         }
-    } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            HouseRegistry.sections.filter { it.realm == realm }.forEach { s -> FilterChip(selected = section == s.code,
+                onClick = { section = s.code.takeUnless { section == it } }, label = { Text(s.code) }) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Xanadu.entries.forEach { c -> FilterChip(selected = category == c.name, onClick = { category = c.name.takeUnless { category == it } }, label = { Text(c.label) }) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            on90Stages.forEach { s -> FilterChip(selected = stage == s, onClick = { stage = s }, label = { Text(s) }, leadingIcon = { On90Icon(s, size = 16.dp) }) }
+        }
+        OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Date · YYYY-MM-DD") }, singleLine = true)
+        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = inbox, onCheckedChange = { inbox = it }); Text("Keep in Inbox") }
+        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = task, onCheckedChange = { task = it }); Text("Task"); Checkbox(checked = done, onCheckedChange = { done = it }); Text("Done") }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Button(onClick = { scope.launch {
+            try { store.update(record.copy(text = text, realm = realm, subsection = section, category = category, stage = stage, day = day, task = task, done = done, inbox = inbox)); onBack() }
+            catch (_: Exception) { error = "Could not save. Check the date and keep your draft here." }
+        } }, enabled = text.isNotBlank()) { Text("Save record") }
+        TextButton(onClick = { scope.launch { store.pin(record.id, record.pinOrder == null) } }) { Text(if (record.pinOrder == null) "Pin record" else "Unpin record") }
+        TextButton(onClick = { send("[${realm.ifBlank { "Inbox" }}] $text") }) { Text("Open as Hermes draft") }
+    }
 }
 
 @Composable
-private fun Star(modifier: Modifier = Modifier) {
-    Canvas(modifier.semantics { contentDescription = "Starsteel Home" }) {
-        val w = size.width
-        val h = size.height
-        val path = Path().apply {
-            moveTo(w * .5f, 0f); lineTo(w * .63f, h * .37f); lineTo(w, h * .5f); lineTo(w * .63f, h * .63f)
-            lineTo(w * .5f, h); lineTo(w * .37f, h * .63f); lineTo(0f, h * .5f); lineTo(w * .37f, h * .37f); close()
+private fun SettingsPage(about: Boolean, onAbout: () -> Unit, onBack: () -> Unit, onConnections: () -> Unit, onSettings: () -> Unit, onAgents: () -> Unit) {
+    val uri = LocalUriHandler.current
+    HousePage {
+        if (!about) {
+            HouseHeading("Settings")
+            Button(onClick = onAbout, modifier = Modifier.fillMaxWidth()) { Text("About Umbral") }
+            TextButton(onClick = onConnections) { Text("Hermes connections") }
+            TextButton(onClick = onSettings) { Text("Chat and provider settings") }
+            TextButton(onClick = onAgents) { Text("Agent Oracle · connections and profiles") }
+        } else {
+            TextButton(onClick = onBack) { Text("Back to Settings") }
+            UmbralOrbit(size = 60.dp)
+            HouseHeading("Umbral", "A home for Starsteel work and conversations.")
+            Text("Version ${BuildConfig.VERSION_NAME}", color = HouseMuted)
+            listOf(
+                Triple("Zephyr", "Starsteel's foundation fork of Kyllene. Session continuity, notifications, authorization checks, and diagnostics carry into Umbral.", "https://github.com/clearlineKris/zephyr"),
+                Triple("Kyllene", "Giton22 and contributors · MIT. Hermes Agent client and the source reference for the bot picker, gateway protocol, and chat interface. Inspired by the Hermes Desktop remote-gateway flow.", "https://github.com/Giton22/kyllene"),
+                Triple("Herald", "The earlier name of Kyllene, recorded in its roadmap. The retained Android host, notification, and push code document this predecessor's contribution.", "https://github.com/clearlineKris/zephyr/blob/main/docs/ROADMAP.md"),
+            ).forEach { (name, description, source) ->
+                Card(colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(name, fontWeight = FontWeight.Bold, fontSize = 20.sp); Text(description, color = HouseMuted)
+                        TextButton(onClick = { uri.openUri(source) }) { Text("Source and credits") }
+                    }
+                }
+            }
+            Text("Upstream MIT license · Copyright © 2026 Giton22", fontSize = 12.sp, color = HouseMuted)
+            TextButton(onClick = { uri.openUri("https://github.com/clearlineKris/zephyr/blob/main/LICENSE") }) { Text("Read the MIT license") }
         }
-        drawPath(path, Color(0xFFE3E7F2))
     }
 }

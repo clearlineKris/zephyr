@@ -120,6 +120,9 @@ data class ModelPickerState(
     /** A pick being saved where it takes a while (a bot's own model), and why the last one wasn't. */
     val saving: Boolean = false,
     val saveError: String? = null,
+    val savedAt: Long? = null,
+    val stale: Boolean = false,
+    val discoveryUnsupported: Boolean = false,
 )
 
 data class PendingSwitch(val model: ModelOption, val message: String)
@@ -728,7 +731,7 @@ class ChatViewModel(
         if (target.storedSessionId == null) viewModelScope.launch { lastChats.set(target.gateway.gatewayUrl, null, target.profile) }
         bind(target)
         // The catalog marks the previous chat's model; a new chat must show the profile default instead.
-        _picker.update { it.copy(catalog = null, confirm = null) }
+        _picker.value = ModelPickerState()
         if (connectionState.value is ConnectionState.Connected) {
             loadModels()
             pets.bind(target.profile)
@@ -885,8 +888,12 @@ class ChatViewModel(
             try {
                 // Without a live session the catalog marks the default of the chat's profile.
                 val runtimeSessionId = session.value?.state?.value?.runtimeSessionId
-                val catalog = models.options(runtimeSessionId, target?.profile)
-                _picker.update { it.copy(catalog = catalog, loading = false) }
+                val owner = target
+                val cached = owner?.let { models.saved(it.gateway.gatewayUrl, it.profile) }
+                cached?.let { saved -> _picker.update { it.copy(catalog = saved.catalog, savedAt = saved.savedAt, stale = true) } }
+                val catalog = models.options(runtimeSessionId, owner?.profile)
+                val saved = owner?.let { models.saved(it.gateway.gatewayUrl, it.profile) }
+                _picker.update { it.copy(catalog = catalog, loading = false, savedAt = saved?.savedAt, stale = false, discoveryUnsupported = false) }
                 if (!withPrices) return@launch
                 // Prices the gateway left out follow a few seconds later; the list works without them.
                 val prices = try {
@@ -900,7 +907,8 @@ class ChatViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _picker.update { it.copy(loading = false, error = e.message.orEmpty()) }
+                _picker.update { it.copy(loading = false, error = e.message.orEmpty(), stale = it.catalog != null,
+                    discoveryUnsupported = (e as? dev.hermeskotlin.core.rpc.RpcException)?.code == -32601) }
             }
         }
     }
@@ -1333,6 +1341,12 @@ class ChatViewModel(
      */
     override fun send(mode: RunningSend?) {
         val chat = session.value ?: return
+        val catalog = picker.value.catalog
+        val current = state.value.model
+        if (current != null && catalog != null && catalog.providers.isNotEmpty() && !picker.value.stale && catalog.find(state.value.provider, current) == null) {
+            chat.showModel(current, state.value.provider, error = "This model is unavailable. Choose a replacement before sending. Your draft is still here.")
+            return
+        }
         val text = withoutEmptyListItem(composer.text)
         val attachments = _attachments.value
         val comments = _comments.value
