@@ -47,6 +47,7 @@ import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 
 class HermesApplication : Application() {
+    internal val starsteel by lazy { dev.hermeskotlin.android.umbral.StarsteelStore(this) }
 
     /** App lock's state lives as long as the process, so a recreated activity isn't a cold start. */
     val appLock = AppLockTimer()

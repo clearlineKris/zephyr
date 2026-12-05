@@ -787,6 +787,7 @@ class ChatViewModel(
         if (draft.attachments.isNotEmpty()) addAttachments(draft.attachments)
         if (draft.start == DraftStart.Dictation) viewModelScope.launch { _requests.send(ChatRequest.StartDictation) }
         if (draft.start == DraftStart.Typing) viewModelScope.launch { _requests.send(ChatRequest.FocusComposer) }
+        if (draft.start == DraftStart.PickModel) viewModelScope.launch { _requests.send(ChatRequest.PickModel) }
     }
 
     fun startVoiceChat(ringback: Boolean = false) {

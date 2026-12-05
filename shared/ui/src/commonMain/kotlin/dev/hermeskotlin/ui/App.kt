@@ -55,6 +55,7 @@ import dev.hermeskotlin.designsystem.components.Spinner
 import dev.hermeskotlin.designsystem.components.rememberSidebarState
 import dev.hermeskotlin.core.bots.Bot
 import dev.hermeskotlin.core.chat.DraftStart
+import dev.hermeskotlin.core.chat.ComposeDraft
 import dev.hermeskotlin.ui.bots.BotEditor
 import dev.hermeskotlin.ui.bots.BotFaces
 import dev.hermeskotlin.designsystem.components.Dialog
@@ -162,6 +163,11 @@ fun App(
     phoneQuestion: PhoneQuestion? = null,
     titleBar: TitleBar? = null,
     onSessionEnded: (gatewayUrl: String) -> Unit = {},
+    shell: @Composable (@Composable () -> Unit) -> Unit = { it() },
+    openGateways: Boolean = false,
+    openSettings: Boolean = false,
+    onNavigationHandled: () -> Unit = {},
+    quickChatBar: (@Composable (QuickChatState, (QuickChatRecipient, String) -> Unit, (Boolean) -> Unit) -> Unit)? = null,
 ) {
     // Nothing is drawn until the stored settings are read, so the first frame has the right theme.
     val settingsStore = koinInject<SettingsStore>()
@@ -201,7 +207,7 @@ fun App(
                     if (locked) {
                         AppLockCover(onUnlock)
                     } else {
-                        Routes()
+                        shell { Routes(openGateways, openSettings, onNavigationHandled, quickChatBar) }
                         PhoneQuestionDialog(phoneQuestion)
                     }
                 }
@@ -317,7 +323,12 @@ private fun callErrorText(error: CallError): String = when (error) {
 }
 
 @Composable
-private fun Routes() {
+private fun Routes(
+    openGateways: Boolean,
+    openSettings: Boolean,
+    onNavigationHandled: () -> Unit,
+    quickChatBar: (@Composable (QuickChatState, (QuickChatRecipient, String) -> Unit, (Boolean) -> Unit) -> Unit)?,
+) {
     val app: AppViewModel = koinViewModel()
     val route by app.route.collectAsStateWithLifecycle()
     val callError by app.callError.collectAsStateWithLifecycle()
@@ -325,6 +336,12 @@ private fun Routes() {
 
     val choices by app.gatewayChoices.collectAsStateWithLifecycle()
     var gatewaysOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(openGateways) {
+        if (openGateways) {
+            gatewaysOpen = true
+            onNavigationHandled()
+        }
+    }
     val shortcuts = LocalShortcuts.current
     val boundChat = remember { mutableStateOf<ChatViewModel?>(null) }
     var pendingReveal by remember { mutableStateOf<Shortcut.RevealChat?>(null) }
@@ -393,7 +410,8 @@ private fun Routes() {
         is Route.Chat -> {
             val chat: ChatViewModel = koinViewModel()
             SideEffect { boundChat.value = chat }
-            Home(r, app, onOpenGateways = { gatewaysOpen = true }, onRevealChat = ::revealChat, chat = chat)
+            Home(r, app, onOpenGateways = { gatewaysOpen = true }, onRevealChat = ::revealChat, chat = chat,
+                openSettings = openSettings, onSettingsOpened = onNavigationHandled, quickChatBar = quickChatBar)
         }
     }
 
@@ -479,7 +497,11 @@ private class BotEditing(val bot: Bot?)
 
 /** The signed-in home: the chat, with the sessions sidebar to its left (a drawer on phones, docked on wide screens). */
 @Composable
-private fun Home(route: Route.Chat, app: AppViewModel, onOpenGateways: () -> Unit, onRevealChat: () -> Unit, chat: ChatViewModel) {
+private fun Home(
+    route: Route.Chat, app: AppViewModel, onOpenGateways: () -> Unit, onRevealChat: () -> Unit, chat: ChatViewModel,
+    openSettings: Boolean, onSettingsOpened: () -> Unit,
+    quickChatBar: (@Composable (QuickChatState, (QuickChatRecipient, String) -> Unit, (Boolean) -> Unit) -> Unit)?,
+) {
     val chatState by chat.state.collectAsStateWithLifecycle()
     val untitled = stringResource(Res.string.app_untitled_session)
     val sidebar = rememberSidebarState()
@@ -487,6 +509,13 @@ private fun Home(route: Route.Chat, app: AppViewModel, onOpenGateways: () -> Uni
     val focusManager = LocalFocusManager.current
     // Open again after a language picked in Settings redraws the screens.
     var settingsOpen by rememberSaveable { mutableStateOf(LanguagePageReturn.pending) }
+    LaunchedEffect(openSettings) {
+        if (openSettings) {
+            settingsOpen = true
+            onSettingsOpened()
+        }
+    }
+    var quickChatOpen by remember { mutableStateOf(false) }
     // A plugin's page open over everything, served by the gateway itself; null when none is open.
     var pluginUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var pluginLabel by rememberSaveable { mutableStateOf<String?>(null) }
@@ -906,6 +935,31 @@ private fun Home(route: Route.Chat, app: AppViewModel, onOpenGateways: () -> Uni
                 )
                 // Rooms draw their own transcripts, each bot under its own name; only the chat has one speaker.
                 else -> ProvideReplySpeaker(speaker) {
+                    Column(Modifier.fillMaxSize()) {
+                        quickChatBar?.invoke(
+                            QuickChatState(
+                                gateway = route.gateway.url,
+                                profileId = chatsProfile,
+                                bots = roster.bots,
+                                avatars = pictures,
+                                profileName = roster.all.firstOrNull { it.name == chatsProfile }?.label ?: chatsProfile ?: "Hermes",
+                                activeBot = openBot ?: roster.all.firstOrNull { it.name == route.target.profile },
+                                activeName = route.target.bot?.label ?: route.target.profile,
+                                activeModel = chatState.model,
+                                activeProvider = chatState.provider,
+                            ),
+                            { recipient, text ->
+                                val draft = ComposeDraft(text = text.takeIf(String::isNotBlank),
+                                    start = if (recipient == QuickChatRecipient.Model) DraftStart.PickModel else DraftStart.Typing)
+                                when (recipient) {
+                                    QuickChatRecipient.Hermes, QuickChatRecipient.Model -> app.newChat(draft)
+                                    is QuickChatRecipient.BotProfile -> app.newBotChat(recipient.bot, draft)
+                                }
+                                closeDrawerToChat()
+                            },
+                            { quickChatOpen = it },
+                        )
+                        Box(Modifier.weight(1f)) {
                     ChatScreen(
                         target = route.target,
                         onOpenSidebar = { scope.launch { sidebar.toggle() } },
@@ -920,7 +974,7 @@ private fun Home(route: Route.Chat, app: AppViewModel, onOpenGateways: () -> Uni
                         onSwitchProfile = app::switchProfile,
                         viewModel = chat,
                         // Not while a page or the chat's menu covers it: typing there mustn't land in the composer.
-                        keysEnabled = chatShown && !menuOpen,
+                        keysEnabled = chatShown && !menuOpen && !quickChatOpen,
                         sessionsBadge = if (alerts) sessionsBadge else SessionsBadge(),
                         otherChatBanner = banner.takeIf { alerts && settings.otherChatsBanner && !drawerOver },
                         onOpenOtherChat = { event: OtherChatEvent ->
@@ -938,6 +992,8 @@ private fun Home(route: Route.Chat, app: AppViewModel, onOpenGateways: () -> Uni
                         },
                         greetingPlaces = greetingPlaces,
                     )
+                        }
+                    }
                 }
             }
         }

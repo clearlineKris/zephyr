@@ -93,6 +93,13 @@ android {
     }
 
     buildTypes {
+        // Separate install/data identity: rebuilding never asks the user to erase an existing signed app.
+        create("rebuild") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".rebuild"
+            versionNameSuffix = "-umbral-rebuild"
+            matchingFallbacks += listOf("debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -114,6 +121,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.material3)
     implementation(projects.shared.ui)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)

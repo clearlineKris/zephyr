@@ -925,7 +925,7 @@ fun SessionsSidebar(
                     onOpenMenu = viewModel::refreshProfiles,
                     onProfile = { picked -> onSwitchProfile(profileToStore(picked, roster)) },
                     onOpenGateways = onOpenGateways,
-                    onQuickCompose = { quickComposeOpen = true },
+                    onQuickCompose = if (isDesktop) ({ quickComposeOpen = true }) else null,
                 )
             }
             if (!selection.active && !searchOpen && state.filter == SessionListFilter.Recent) {

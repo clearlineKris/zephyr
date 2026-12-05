@@ -16,6 +16,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import dev.hermeskotlin.android.umbral.Destination
+import dev.hermeskotlin.android.umbral.QuickChatBar
+import dev.hermeskotlin.android.umbral.StarsteelShell
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -105,6 +112,15 @@ class HeraldActivity : FragmentActivity() {
         askPhoneQuestionsInApp()
         bots.republishIfIconChanged()
         setContent {
+            var destination by rememberSaveable { mutableStateOf(Destination.Launch) }
+            var openSettings by rememberSaveable { mutableStateOf(false) }
+            var openGateways by rememberSaveable { mutableStateOf(false) }
+            val pendingChat by links.pending.collectAsState()
+            val pendingRoom by roomLinks.pending.collectAsState()
+            val pendingInbox by inboxLinks.pending.collectAsState()
+            LaunchedEffect(pendingChat, pendingRoom, pendingInbox) {
+                if (pendingChat != null || pendingRoom != null || pendingInbox != null) destination = Destination.Chats
+            }
             val locked by appLock.locked.collectAsState()
             val asked by PhoneConfirmations.asking.collectAsState()
             val question = asked.firstOrNull()?.let { q ->
@@ -127,6 +143,24 @@ class HeraldActivity : FragmentActivity() {
                     locked = locked,
                     onUnlock = lockGate::ask,
                     phoneQuestion = question,
+                    openSettings = openSettings,
+                    openGateways = openGateways,
+                    onNavigationHandled = { openSettings = false; openGateways = false },
+                    quickChatBar = { state, start, visibility -> QuickChatBar(state, start, visibility) },
+                    shell = { chat ->
+                        StarsteelShell(
+                            store = app.starsteel,
+                            destination = destination,
+                            onDestination = { destination = it },
+                            onHermesSetup = { openGateways = true },
+                            onAppSettings = { openSettings = true },
+                            onSendToHermes = { text ->
+                                destination = Destination.Chats
+                                links.newChat(ComposeDraft(text = text, start = dev.hermeskotlin.core.chat.DraftStart.Typing))
+                            },
+                            chat = chat,
+                        )
+                    },
                 )
             }
         }
