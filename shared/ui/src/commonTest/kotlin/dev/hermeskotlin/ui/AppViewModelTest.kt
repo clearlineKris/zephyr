@@ -160,7 +160,9 @@ class AppViewModelTest {
         assertSame(draft, botTarget.draft)
         assertNull(vm.chatsProfile.value)
         vm.newChat()
-        assertNull(assertIs<Route.Chat>(vm.route.value).target.profile)
+        // Settings may still be loading at launch; newChat deliberately waits for their project choice.
+        val hermes = vm.route.first { it is Route.Chat && it.target != botTarget }
+        assertNull(assertIs<Route.Chat>(hermes).target.profile)
     }
 
     @Test
