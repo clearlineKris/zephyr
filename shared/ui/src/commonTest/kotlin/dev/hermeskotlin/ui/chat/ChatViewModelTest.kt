@@ -73,6 +73,7 @@ import kotlin.test.BeforeTest
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
@@ -577,6 +578,15 @@ class ChatViewModelTest {
         vm.open(ChatTarget(gateway, null, null, nonce = 1, draft = ComposeDraft(start = DraftStart.Typing)))
 
         assertEquals(ChatRequest.FocusComposer, vm.requests.first())
+    }
+
+    @Test
+    fun quickModelChatOpensThePickerBeforeTypingWithoutSending() = runTest(dispatcher) {
+        val (vm, _) = viewModel()
+        vm.open(ChatTarget(gateway, null, null, nonce = 1, draft = ComposeDraft(start = DraftStart.PickModel)))
+        assertEquals(ChatRequest.PickModel, vm.requests.first())
+        assertEquals("", vm.composer.text.toString())
+        assertFalse(vm.state.value.running)
     }
 
     @Test

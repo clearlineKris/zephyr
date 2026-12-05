@@ -148,6 +148,22 @@ class AppViewModelTest {
     private val seen = SeenStore(store) { 1_000.0 }
 
     @Test
+    fun quickBotChatCarriesItsDraftWithoutChangingTheHermesProfile() = runTest {
+        cookies.addCookie(Url(home.url), Cookie("session", "test"))
+        gateways.save(home)
+        val vm = viewModel()
+        vm.route.first { it is Route.Chat }
+        val draft = ComposeDraft(text = "Keep this for Scribe", start = DraftStart.Typing)
+        vm.newBotChat(dev.hermeskotlin.core.bots.Bot(name = "scribe"), draft)
+        val botTarget = assertIs<Route.Chat>(vm.route.value).target
+        assertEquals("scribe", botTarget.profile)
+        assertSame(draft, botTarget.draft)
+        assertNull(vm.chatsProfile.value)
+        vm.newChat()
+        assertNull(assertIs<Route.Chat>(vm.route.value).target.profile)
+    }
+
+    @Test
     fun cancelledProfilePersistenceKeepsTheAuthoritativeNotificationOwner() = runTest {
         cookies.addCookie(Url(home.url), Cookie("session", "test"))
         gateways.save(home)
