@@ -16,4 +16,11 @@ class ModelCatalogCacheTest {
         assertNull(reopened.saved(home, "other"))
         assertNull(reopened.saved(GatewayUrl.parse("https://other.test"), "writer"))
     }
+    @Test fun anEntirelyRetiredProviderStillNamesItsUnavailableModels() {
+        val response = kotlinx.serialization.json.Json.parseToJsonElement("""{"providers":[{"slug":"p","models":["retired"],"unavailable_models":["retired"]}],"model":"retired","provider":"p"}""") as kotlinx.serialization.json.JsonObject
+        val catalog = ModelCatalog.parse(response)
+        assertTrue(catalog.providers.isEmpty())
+        assertEquals(listOf(ModelOption("retired", "p")), catalog.unavailable)
+        assertEquals("retired", catalog.currentModel)
+    }
 }

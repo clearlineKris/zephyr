@@ -33,7 +33,7 @@ import dev.hermeskotlin.ui.bots.FacetToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
-import org.koin.compose.koinInject
+import org.koin.core.context.GlobalContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -46,10 +46,10 @@ private val favoriteColors = listOf(0x8B5CF6, 0x315FFF, 0xC94675, 0x39BBA0, 0xDC
 internal fun AgentOracle(store: StarsteelStore, query: String, open: (SavedGateway, String?) -> Unit, manageBots: () -> Unit) {
     val agents by store.agents.collectAsState()
     val catalogs by store.catalogs.collectAsState()
-    val gatewayRepository: GatewayRepository = koinInject()
-    val adapter: AgentAdapter = koinInject()
-    val connection: GatewayConnection = koinInject()
-    val bots: BotsApi = koinInject()
+    val gatewayRepository = remember { GlobalContext.get().get<GatewayRepository>() }
+    val adapter = remember { GlobalContext.get().get<AgentAdapter>() }
+    val connection = remember { GlobalContext.get().get<GatewayConnection>() }
+    val bots = remember { GlobalContext.get().get<BotsApi>() }
     val savedGateways by gatewayRepository.list.collectAsState()
     val connectionState by connection.state.collectAsState()
     val scope = rememberCoroutineScope()

@@ -55,6 +55,7 @@ data class ModelCatalog(
     val providers: List<ModelProvider>,
     val currentModel: String? = null,
     val currentProvider: String? = null,
+    val unavailable: List<ModelOption> = emptyList(),
 ) {
     fun find(provider: String?, model: String?): ModelOption? {
         if (model.isNullOrBlank()) return null
@@ -111,6 +112,10 @@ data class ModelCatalog(
                 providers = providers,
                 currentModel = result.string("model")?.takeIf { it.isNotBlank() },
                 currentProvider = result.string("provider")?.takeIf { it.isNotBlank() },
+                unavailable = result?.get("providers").asObjectList().flatMap { row ->
+                    val provider = row.string("slug") ?: return@flatMap emptyList()
+                    row.strings("unavailable_models").distinct().map { ModelOption(it, provider) }
+                },
             )
         }
     }

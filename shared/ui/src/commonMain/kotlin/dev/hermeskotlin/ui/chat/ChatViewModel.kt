@@ -1348,7 +1348,7 @@ class ChatViewModel(
         val chat = session.value ?: return
         val catalog = picker.value.catalog
         val current = state.value.model
-        if (current != null && catalog != null && catalog.providers.isNotEmpty() && !picker.value.stale && catalog.find(state.value.provider, current) == null) {
+        if (current != null && catalog != null && !picker.value.stale && (catalog.unavailable.any { it.id == current && (state.value.provider == null || it.provider == state.value.provider) } || (catalog.providers.isNotEmpty() && catalog.find(state.value.provider, current) == null))) {
             chat.showModel(current, state.value.provider, error = "This model is unavailable. Choose a replacement before sending. Your draft is still here.")
             return
         }
