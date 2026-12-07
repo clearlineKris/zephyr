@@ -69,6 +69,15 @@ def launch():
     adb("shell", "am", "start", "-n", ACTIVITY)
 
 
+def wait_text(needle):
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        if any(needle in (n.get("text") or "") for n in nodes()):
+            return
+        time.sleep(1)
+    raise AssertionError("Missing typed text: " + needle)
+
+
 def shot(name):
     data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True, timeout=20).stdout
     Path("umbral-artifact/" + name + ".png").write_bytes(data)
@@ -86,7 +95,7 @@ try:
     adb("shell", "input", "keyevent", "4"); click("Save capture"); wait("Upgrade survivor")
     adb("shell", "am", "force-stop", PACKAGE)
     adb("install", "-r", APK)
-    launch(); wait("Today"); wait("Quick Entry")
+    launch(); wait("Today"); wait("Quick Entry"); wait("Xanadu"); wait("House")
     # This is the old record, displayed by the upgraded helper and shell.
     reveal("Upgrade survivor"); wait("Upgrade survivor")
     checks.append("same-signature upgrade preserved v1 capture")
@@ -105,7 +114,7 @@ try:
     # A separate clean-data pass exercises first run and saved drafts.
     adb("shell", "pm", "clear", PACKAGE)
     adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
-    launch(); wait("Quick Entry"); shot("launch")
+    launch(); wait("Quick Entry"); wait("Xanadu"); shot("launch")
     click(editable=True); adb("shell", "input", "text", "Restored%sdraft")
     adb("shell", "input", "keyevent", "4")
     adb("shell", "am", "force-stop", PACKAGE); launch(); wait("Restored draft")
@@ -113,13 +122,24 @@ try:
     nav("Inbox"); wait("Capture first. Route it when you are ready."); wait("Restored draft")
     click("Restored draft"); reveal("Save record"); wait("Save record"); reveal("Pin record"); click("Pin record")
     adb("shell", "input", "keyevent", "4")
-    nav("Calendar"); wait("Xanadu and House remain independent.")
+    nav("Calendar"); wait("Xanadu and House remain independent."); wait("Xanadu")
     nav("Launch"); reveal("Pinned"); wait("Pinned"); wait("Restored draft")
     # Large text and narrow width: all destinations and dismissal still work.
     adb("shell", "settings", "put", "system", "font_scale", "1.3")
     adb("shell", "wm", "size", "900x2000")
     nav("House"); wait("One House. Four realms. Eighteen subrealms."); shot("house-large-text")
     nav("Chats"); wait("Chats")
+    # Chat creation needs a signed-in gateway, which the runner has none of: exercise the hub
+    # create/type flow only when it renders, and say so in the evidence when it cannot.
+    if find("Quick Chat") is not None:
+        click(editable=True); adb("shell", "input", "text", "Smoke%screate")
+        click("Open chat with Hermes")
+        wait_text("Smoke create")
+        click(editable=True); adb("shell", "input", "text", "%smore")
+        wait_text("Smoke create more")
+        checks.append("hub chat created and typed in composer")
+    else:
+        checks.append("chat hub requires a signed-in gateway (verified on device only)")
     nav("Launch"); wait("Quick Entry")
     crash = adb("logcat", "-d", "-b", "crash")
     if "FATAL EXCEPTION" in crash:

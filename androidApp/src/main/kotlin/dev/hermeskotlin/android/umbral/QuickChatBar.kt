@@ -54,7 +54,8 @@ internal fun QuickChatBar(state: QuickChatState, start: (QuickChatRecipient, Str
                         BotAvatar(bot, state.avatars[bot.name], size = 27.dp)
                         Column(Modifier.weight(1f)) {
                             Text(recent.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(state.profileName, color = HouseMuted, fontSize = 11.sp)
+                            // Each row names its own chat (its model, else its source), not the open profile.
+                            Text(recent.model ?: recent.source ?: state.profileName, color = HouseMuted, fontSize = 11.sp)
                         }
                     }
                 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import dev.hermeskotlin.core.bots.BotsApi
 import dev.hermeskotlin.core.bots.FacetCut
 import dev.hermeskotlin.core.bots.FacetIdentity
+import dev.hermeskotlin.core.bots.suggestedFacetColor
 import dev.hermeskotlin.core.bots.cssHex
 import dev.hermeskotlin.core.connection.GatewayConnection
 import dev.hermeskotlin.core.connection.ConnectionState
@@ -170,7 +171,8 @@ private fun EndpointEditor(original: AgentEndpoint?, store: StarsteelStore, adap
     var name by rememberSaveable(original?.id) { mutableStateOf(original?.name ?: "Hermes") }
     var endpoint by rememberSaveable(original?.id) { mutableStateOf(original?.endpoint ?: store.draft("oracle-endpoint")) }
     var cut by rememberSaveable(original?.id) { mutableStateOf(FacetCut.entries.firstOrNull { it.name == original?.cut } ?: FacetCut.Hex) }
-    var color by rememberSaveable(original?.id) { mutableStateOf(original?.color ?: 0x8B5CF6) }
+    // Guide 06: pre-suggest the favorite color (Cobalt for Hermes); the swatches below always win when picked.
+    var color by rememberSaveable(original?.id) { mutableStateOf(original?.color ?: suggestedFacetColor(original?.name ?: "Hermes")) }
     var consent by rememberSaveable(original?.id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }

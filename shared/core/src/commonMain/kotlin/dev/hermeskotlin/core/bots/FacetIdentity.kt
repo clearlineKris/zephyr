@@ -17,7 +17,8 @@ fun facetKey(gateway: String, profile: String) = "$gateway|$profile"
 fun Bot.facetIdentity(): FacetIdentity {
     val cut = (metaBlock["umbralFacet"] as? JsonPrimitive)?.contentOrNull
         ?.let { name -> FacetCut.entries.firstOrNull { it.name.equals(name, true) } } ?: FacetCut.Hex
-    return FacetIdentity(cut, meta.color?.let(::parseCssColor) ?: 0x8B5CF6)
+    // No saved color yet: the Guide 06 suggestion for this bot, violet only when none can be made.
+    return FacetIdentity(cut, meta.color?.let(::parseCssColor) ?: suggestedFacetColor(label))
 }
 
 /**
@@ -27,6 +28,8 @@ fun Bot.facetIdentity(): FacetIdentity {
 fun suggestedFacetColor(name: String): Int {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return 0x8B5CF6
+    // Cobalt Hex is the Hermes example (Guide 06); every other bot suggests from its name.
+    if (trimmed.equals("Hermes", ignoreCase = true)) return 0x315FFF
     val hash = trimmed.lowercase().hashCode()
     return BOT_SWATCHES[((hash % BOT_SWATCHES.size) + BOT_SWATCHES.size) % BOT_SWATCHES.size]
 }
