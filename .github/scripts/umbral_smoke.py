@@ -137,7 +137,7 @@ try:
     nav("Inbox"); wait("Capture first. Route it when you are ready."); wait("Restored draft")
     click("Restored draft"); reveal("Save record"); wait("Save record"); reveal("Pin record"); click("Pin record")
     adb("shell", "input", "keyevent", "4")
-    nav("Calendar"); wait("Xanadu and House remain independent."); wait("Xanadu")
+    nav("Calendar"); wait("Xanadu and House remain independent."); wait("Xanadu"); wait("gold ring = today")
     nav("Launch"); reveal("Pinned"); wait("Pinned"); wait("Restored draft")
     # Large text and narrow width: all destinations and dismissal still work.
     adb("shell", "settings", "put", "system", "font_scale", "1.3")

@@ -1,7 +1,9 @@
 package dev.hermeskotlin.android.umbral
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -26,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,14 +40,16 @@ import dev.hermeskotlin.ui.LocalAppDrawer
 import dev.hermeskotlin.ui.LocalShortcuts
 import dev.hermeskotlin.ui.Shortcut
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal val HouseInk = Color(0xFF09090C)
-internal val HousePanel = Color(0xFF17171D)
-internal val HouseViolet = Color(0xFFB58BE9)
-internal val HouseMuted = Color(0xFFB7B1C4)
+// SCC design tokens (UmbralPalette) under the shell's existing names, so every surface follows.
+internal val HouseInk = UmbralPalette.canvas
+internal val HousePanel = UmbralPalette.card
+internal val HouseViolet = UmbralPalette.mauveText
+internal val HouseMuted = UmbralPalette.secondary
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -87,12 +92,13 @@ internal fun StarsteelShell(
         navigation.showCapsule(null)
         if (restore && was != null) scope.launch { withFrameNanos { }; runCatching { focus[was]?.requestFocus() } }
     }
-    val colors = darkColorScheme(primary = HouseViolet, onPrimary = HouseInk, background = HouseInk, surface = HousePanel,
-        onSurface = Color(0xFFF4EFF9), onBackground = Color(0xFFF4EFF9), secondary = Color(0xFFE5C56F))
+    val colors = darkColorScheme(primary = UmbralPalette.goldText, onPrimary = UmbralPalette.onGold, background = UmbralPalette.canvas, surface = UmbralPalette.card,
+        onSurface = UmbralPalette.text, onBackground = UmbralPalette.text, secondary = UmbralPalette.gold, error = UmbralPalette.error,
+        surfaceVariant = UmbralPalette.input, outline = UmbralPalette.border)
     MaterialTheme(colorScheme = colors) {
         CompositionLocalProvider(LocalAppDrawer provides { navigation.openDrawer() }) {
             ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawerRequested, drawerContent = {
-                ModalDrawerSheet(drawerContainerColor = HousePanel, modifier = Modifier.widthIn(max = 320.dp)) {
+                ModalDrawerSheet(drawerContainerColor = UmbralPalette.bar, modifier = Modifier.widthIn(max = 320.dp)) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             UmbralOrbit(); Text("Umbral", fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -119,7 +125,7 @@ internal fun StarsteelShell(
                                 if (destination != Destination.Chats || !shortcuts.fire(Shortcut.SearchChats)) searchOpen = !searchOpen
                             }) { Text("Search", fontSize = 12.sp) }
                         }
-                        HorizontalDivider(color = HousePanel)
+                        HorizontalDivider(color = UmbralPalette.border)
                         if (searchOpen) OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Search Umbral") }, singleLine = true,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -156,9 +162,8 @@ internal fun StarsteelShell(
                                     }
                                     destination == Destination.Calendar -> HousePage {
                                         HouseHeading("Calendar", "Xanadu and House remain independent.")
-                                        WeekCalendar(selectedDay, entries, navigation::selectDay)
-                                        TextButton(onClick = { navigation.selectDay(today.toString()) }) { Text("Today") }
-                                        HouseHeading("Agenda", selectedDay)
+                                        MonthCalendar(selectedDay, entries, today, navigation::selectDay)
+                                        HouseHeading("Agenda", LocalDate.parse(selectedDay).format(DateTimeFormatter.ofPattern("EEEE, MMMM d")))
                                         RecordRows(entries.filter { it.day == selectedDay }, navigation::openRecord)
                                     }
                                     destination == Destination.Inbox -> HousePage {
@@ -177,7 +182,7 @@ internal fun StarsteelShell(
                                         if (realmCode == null) {
                                             HouseHeading("House", "One House. Four realms. Eighteen subrealms.")
                                             HouseRegistry.realms.forEach { realm ->
-                                                Card(onClick = { navigation.showCapsule(realm.code) }, colors = CardDefaults.cardColors(containerColor = HousePanel),
+                                                Card(onClick = { navigation.showCapsule(realm.code) }, colors = CardDefaults.cardColors(containerColor = UmbralPalette.tile(realm.code).fill), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, UmbralPalette.tile(realm.code).line),
                                                     modifier = Modifier.focusRequester(focus.getValue(realm.code)).focusable()) {
                                                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                                         RealmBadge(realm.code, size = 56.dp)
@@ -195,7 +200,7 @@ internal fun StarsteelShell(
                                             HouseHeading(section?.name ?: realm?.name ?: realmCode.orEmpty(), section?.purpose ?: realm?.purpose.orEmpty())
                                             if (section?.code == "RMX") RealmBadge("RMX", size = 42.dp)
                                             HouseRegistry.children(realmCode.orEmpty(), subsection).forEach { child ->
-                                                Card(onClick = { navigation.openRealm(realmCode.orEmpty(), child.code) }, colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+                                                Card(onClick = { navigation.openRealm(realmCode.orEmpty(), child.code) }, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, UmbralPalette.border), colors = CardDefaults.cardColors(containerColor = HousePanel)) {
                                                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         Text("${child.code} · ${child.name}", fontWeight = FontWeight.Bold)
                                                         Text(child.purpose, color = HouseMuted, fontSize = 12.sp)
@@ -208,10 +213,10 @@ internal fun StarsteelShell(
                                 }
                             }
                         }
-                        HorizontalDivider(color = HousePanel)
+                        HorizontalDivider(color = UmbralPalette.border)
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                             listOf(Destination.Launch, Destination.Agents, Destination.Chats).forEach { target ->
-                                TextButton(onClick = { go(target) }) { Text(target.label, color = if (destination == target) HouseViolet else HouseMuted) }
+                                TextButton(onClick = { go(target) }) { Text(target.label, color = if (destination == target) UmbralPalette.goldText else UmbralPalette.subtle) }
                             }
                         }
                     }
@@ -257,8 +262,10 @@ internal fun HouseHeading(title: String, detail: String = "") {
 }
 @Composable
 internal fun RealmBadge(code: String, size: androidx.compose.ui.unit.Dp = 24.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size * .19f)).background(HouseRegistry.color(code)).semantics { contentDescription = "House $code" }, contentAlignment = Alignment.Center) {
-        Text(code, color = if (code == "68L" || code == "WTHK" || code == "RMX") HouseInk else Color.White,
+    // SCC tile treatment: realm tile fill, strong code text, hairline in the realm line color.
+    val tile = UmbralPalette.tile(code)
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * .19f)).background(tile.tile).border(1.dp, tile.line, RoundedCornerShape(size * .19f)).semantics { contentDescription = "House $code" }, contentAlignment = Alignment.Center) {
+        Text(code, color = tile.strong,
             fontSize = if (size < 30.dp) 7.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
@@ -267,7 +274,7 @@ internal fun RealmBadge(code: String, size: androidx.compose.ui.unit.Dp = 24.dp)
 private fun WeekCalendar(selected: String, entries: List<HouseEntry>, select: (String) -> Unit) {
     val day = LocalDate.parse(selected)
     val monday = day.minusDays((day.dayOfWeek.value - 1).toLong())
-    Card(colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+    Card(shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, UmbralPalette.border), colors = CardDefaults.cardColors(containerColor = HousePanel)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(day.format(DateTimeFormatter.ofPattern("MMMM yyyy")), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -286,7 +293,7 @@ private fun WeekCalendar(selected: String, entries: List<HouseEntry>, select: (S
                     val categories = Xanadu.entries.filter { c -> records.any { it.category == c.name } }
                     val owners = HouseRegistry.realms.filter { it.code == it.owner && records.any { e -> e.realm == it.code } }
                     val label = "${date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))}; Xanadu ${categories.joinToString { it.label }.ifEmpty { "unclassified" }}; House ${owners.joinToString { it.code }.ifEmpty { "unassigned" }}; ${records.size} records"
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (date == day) Color(0xFF362348) else Color.Transparent)
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (date == day) UmbralPalette.darkMauve else Color.Transparent)
                         .clickable { select(date.toString()) }.semantics(mergeDescendants = true) { contentDescription = label }.padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(date.format(DateTimeFormatter.ofPattern("EEE")), fontSize = 8.sp)
@@ -302,6 +309,82 @@ private fun WeekCalendar(selected: String, entries: List<HouseEntry>, select: (S
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * SCC month grid (HomeCalendar pattern): Monday-first weeks, Xanadu dots and House squares per
+ * day, a gold ring on today, a check when a day's records are done. Tapping a day feeds the
+ * agenda below; Xanadu and House marks stay independent, as on Launch.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MonthCalendar(selected: String, entries: List<HouseEntry>, today: LocalDate, select: (String) -> Unit) {
+    var monthText by rememberSaveable(selected.take(7)) { mutableStateOf(selected.take(7)) }
+    val month = YearMonth.parse(monthText)
+    Card(shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, UmbralPalette.border), colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { select(today.toString()) }) { Text("Today") }
+                TextButton(onClick = { monthText = month.minusMonths(1).toString() }) { Text("‹", fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "Previous month" }) }
+                TextButton(onClick = { monthText = month.plusMonths(1).toString() }) { Text("›", fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "Next month" }) }
+            }
+            Row(Modifier.fillMaxWidth()) {
+                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { d ->
+                    Text(d, color = UmbralPalette.subtle, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                }
+            }
+            val leading = month.atDay(1).dayOfWeek.value - 1
+            val days = month.lengthOfMonth()
+            val cells: List<LocalDate?> = List(leading) { null } + (1..days).map { month.atDay(it) }
+            cells.chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    week.forEach { date ->
+                        if (date == null) {
+                            Box(Modifier.weight(1f).height(52.dp))
+                        } else {
+                            val records = entries.filter { it.day == date.toString() }
+                            val categories = Xanadu.entries.filter { c -> records.any { it.category == c.name } }
+                            val owners = HouseRegistry.realms.filter { it.code == it.owner && records.any { e -> e.realm == it.code } }
+                            val label = "${date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))}; Xanadu ${categories.joinToString { it.label }.ifEmpty { "unclassified" }}; House ${owners.joinToString { it.code }.ifEmpty { "unassigned" }}; ${records.size} records"
+                            val ring = when {
+                                date == today -> UmbralPalette.gold
+                                date.toString() == selected -> UmbralPalette.strongBorder
+                                else -> Color.Transparent
+                            }
+                            Column(
+                                Modifier.weight(1f).height(52.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (date.toString() == selected) UmbralPalette.darkMauve else Color.Transparent)
+                                    .border(1.dp, ring, RoundedCornerShape(10.dp))
+                                    .clickable { select(date.toString()) }
+                                    .semantics(mergeDescendants = true) { contentDescription = label }
+                                    .padding(vertical = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text("${date.dayOfMonth}", fontSize = 12.sp, color = if (date == today) UmbralPalette.goldText else Color.Unspecified)
+                                Row(Modifier.height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    categories.take(2).forEach { c -> Box(Modifier.size(5.dp).clip(CircleShape).background(c.color)) }
+                                    if (categories.size > 2) Text("+${categories.size - 2}", fontSize = 7.sp)
+                                }
+                                Row(Modifier.height(16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    owners.take(1).forEach { RealmBadge(it.code, size = 15.dp) }
+                                    if (owners.size > 1) Text("+${owners.size - 1}", fontSize = 7.sp)
+                                    if (records.any { it.done }) Text("✓", fontSize = 9.sp, color = UmbralPalette.subtle)
+                                }
+                            }
+                        }
+                    }
+                    repeat(7 - week.size) { Box(Modifier.weight(1f).height(52.dp)) }
+                }
+            }
+            Text(
+                "Xanadu dots = activity (neutral = unclassified) · House squares = realm · gold ring = today · ✓ = done",
+                color = UmbralPalette.subtle, fontSize = 10.sp,
+            )
         }
     }
 }
@@ -329,7 +412,7 @@ private fun QuickEntry(store: StarsteelStore, selectedDay: String) {
     }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    Card(colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+    Card(shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, UmbralPalette.border), colors = CardDefaults.cardColors(containerColor = HousePanel)) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Quick Entry", fontWeight = FontWeight.Bold)
             OutlinedTextField(value = text, onValueChange = {
@@ -384,7 +467,7 @@ private fun RecordRows(records: List<HouseEntry>, open: (String) -> Unit) {
 }
 @Composable
 private fun RecordCard(record: HouseEntry, open: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
-    Card(onClick = open, colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+    Card(onClick = open, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, UmbralPalette.border), colors = CardDefaults.cardColors(containerColor = HousePanel)) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(record.text, maxLines = 3, overflow = TextOverflow.Ellipsis, textDecoration = if (record.done) TextDecoration.LineThrough else null)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -463,7 +546,7 @@ private fun SettingsPage(about: Boolean, onAbout: () -> Unit, onBack: () -> Unit
                 Triple("Kyllene", "Giton22 and contributors · MIT. Hermes Agent client and the source reference for the bot picker, gateway protocol, and chat interface. Inspired by the Hermes Desktop remote-gateway flow.", "https://github.com/Giton22/kyllene"),
                 Triple("Herald", "The earlier name of Kyllene, recorded in its roadmap. The retained Android host, notification, and push code document this predecessor's contribution.", "https://github.com/clearlineKris/zephyr/blob/main/docs/ROADMAP.md"),
             ).forEach { (name, description, source) ->
-                Card(colors = CardDefaults.cardColors(containerColor = HousePanel)) {
+                Card(shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, UmbralPalette.border), colors = CardDefaults.cardColors(containerColor = HousePanel)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(name, fontWeight = FontWeight.Bold, fontSize = 20.sp); Text(description, color = HouseMuted)
                         TextButton(onClick = { uri.openUri(source) }) { Text("Source and credits") }

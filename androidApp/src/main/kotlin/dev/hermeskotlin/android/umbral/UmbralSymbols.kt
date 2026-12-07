@@ -29,7 +29,7 @@ internal fun UmbralOrbit(modifier: Modifier = Modifier, size: Dp = 27.dp) {
 
 @Composable
 internal fun StarsteelTile(modifier: Modifier = Modifier, size: Dp = 25.dp) {
-    Box(modifier.size(size).clip(RoundedCornerShape(6.dp)).background(Color(0xFF99648E)).padding(4.dp)) {
+    Box(modifier.size(size).clip(RoundedCornerShape(6.dp)).background(Color(0xFF4A2545)).padding(4.dp)) {
         Canvas(Modifier.size(size).semantics { contentDescription = "Starsteel House" }) {
             val w = this.size.width; val h = this.size.height
             drawPath(Path().apply {
