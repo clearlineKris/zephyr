@@ -19,3 +19,14 @@ fun Bot.facetIdentity(): FacetIdentity {
         ?.let { name -> FacetCut.entries.firstOrNull { it.name.equals(name, true) } } ?: FacetCut.Hex
     return FacetIdentity(cut, meta.color?.let(::parseCssColor) ?: 0x8B5CF6)
 }
+
+/**
+ * Contrast-tested swatch suggested for a new bot, picked deterministically from its name so the
+ * suggestion is stable while typing (Guide 06). Blank names fall back to Umbral violet.
+ */
+fun suggestedFacetColor(name: String): Int {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return 0x8B5CF6
+    val hash = trimmed.lowercase().hashCode()
+    return BOT_SWATCHES[((hash % BOT_SWATCHES.size) + BOT_SWATCHES.size) % BOT_SWATCHES.size]
+}

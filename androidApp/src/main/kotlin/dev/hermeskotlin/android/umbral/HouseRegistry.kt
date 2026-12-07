@@ -10,7 +10,7 @@ internal object HouseRegistry {
         HouseRealm("STRL", "Starsteel House", "Unify the House while preserving distinct identities.", Color(0xFFAB79A6)),
         HouseRealm("68L", "68th Lat & Lit", "Professional expertise, consulting, and regulatory intelligence.", Color(0xFFC5E32F)),
         HouseRealm("P95", "Polaris 95", "Creative formats, storytelling, venues, and production.", Color(0xFF9B52E8)),
-        HouseRealm("TVK", "Withak Stack", "Technology and frameworks that make the House work.", Color(0xFFCB3758)),
+        HouseRealm("TVK", "Technical & Frameworks", "Systems and technology. TVK develops, maintains and integrates the technical environment supporting the House.", Color(0xFFCB3758)),
         HouseRealm("KMX", "Krismaxxing", "Personal life, identity, relationships, and heritage.", Color(0xFF3868FF)),
         HouseRealm("WTHK", "Withak Stack", "A focused route into the TVK technology realm.", Color(0xFFBAC0CB), "TVK"),
     )

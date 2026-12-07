@@ -81,6 +81,7 @@ import dev.hermeskotlin.core.bots.BotDetails
 import dev.hermeskotlin.core.bots.BotDraft
 import dev.hermeskotlin.core.bots.BotMeta
 import dev.hermeskotlin.core.bots.facetKey
+import dev.hermeskotlin.core.bots.suggestedFacetColor
 import dev.hermeskotlin.core.bots.FacetCut
 import dev.hermeskotlin.core.bots.facetIdentity
 import dev.hermeskotlin.core.bots.BotShape
@@ -166,6 +167,7 @@ fun BotEditor(
     var shape by remember { mutableStateOf(current?.shape) }
     var facet by remember { mutableStateOf(savedIdentity?.cut ?: bot?.facetIdentity()?.cut ?: FacetCut.Hex) }
     var color by remember { mutableStateOf(savedIdentity?.color ?: current?.color ?: 0x8B5CF6) }
+    var colorTouched by remember { mutableStateOf(false) }
     // A picture picked here, or taken away, kept apart from the shape until Save.
     var photo by remember { mutableStateOf<PhotoEdit>(PhotoEdit.Unchanged) }
     var photoProblem by remember { mutableStateOf<String?>(null) }
@@ -180,6 +182,8 @@ fun BotEditor(
     )
     var typedName by remember { mutableStateOf("") }
     LaunchedEffect(name) { snapshotFlow { name.text.toString() }.collect { typedName = it } }
+    // Guide 06: suggest a favorite color as the name is typed; an explicit pick always wins.
+    LaunchedEffect(typedName) { if (bot == null && !colorTouched) color = suggestedFacetColor(typedName) }
     LaunchedEffect(bot) {
         if (bot == null) return@LaunchedEffect
         loadDetails()?.let { loaded ->
@@ -265,7 +269,7 @@ fun BotEditor(
                     ChoiceRow {
                         BOT_SWATCHES.forEach { swatch ->
                             Choice(selected = shownPicture == null && color == swatch, label = cssHex(swatch), onClick = {
-                                color = swatch
+                                color = swatch; colorTouched = true
                                 if (shownPicture != null) photo = if (picture == null) PhotoEdit.Unchanged else PhotoEdit.Removed
                             }) {
                                 Box(Modifier.size(28.dp).background(Color(0xFF000000 or swatch.toLong()), CircleShape))

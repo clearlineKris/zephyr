@@ -478,6 +478,18 @@ private fun ColumnScope.ModelList(
                     )
                 }
             }
+            if (needle.isEmpty() && catalog.unavailable.isNotEmpty()) {
+                // Retired models stay visible (Guide 08) but cannot be picked; sending needs a replacement.
+                item(key = "retired-h") { SectionLabel("Retired") }
+                items(catalog.unavailable, key = { "retired-${it.provider}/${it.id}" }) { option ->
+                    Text(
+                        "${option.id} · ${displayProviderName(option.provider)} — retired. Choose a replacement to send.",
+                        style = Theme[typography][bodySmall],
+                        color = Theme[colors][textTertiary],
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                    )
+                }
+            }
             if (scope == PickerScope.Yours) {
                 item(key = "all") { BrowseAllRow(allCount, onClick = { onChoose(PickerScope.All) }) }
             }

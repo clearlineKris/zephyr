@@ -1348,7 +1348,10 @@ class ChatViewModel(
         val chat = session.value ?: return
         val catalog = picker.value.catalog
         val current = state.value.model
-        if (current != null && catalog != null && !picker.value.stale && (catalog.unavailable.any { it.id == current && (state.value.provider == null || it.provider == state.value.provider) } || (catalog.providers.isNotEmpty() && catalog.find(state.value.provider, current) == null))) {
+        // Only an explicitly retired model blocks a send (Guide 08). A fresh catalog that merely does not
+        // list the current model (partial pricing lists, slug spellings, configured models) must not
+        // wedge every send behind "choose a replacement".
+        if (current != null && catalog != null && !picker.value.stale && catalog.unavailable.any { it.id == current && (state.value.provider == null || it.provider == state.value.provider) }) {
             chat.showModel(current, state.value.provider, error = "This model is unavailable. Choose a replacement before sending. Your draft is still here.")
             return
         }
@@ -1402,6 +1405,11 @@ class ChatViewModel(
                 giveBack(text)
                 _attachments.update { attachments + it }
                 _comments.update { comments + it }
+            } else {
+                // The message went (or may have): the pre-send draft save must not resurrect it as a draft.
+                try { sendingFrom?.let { saveDraft(it, sendingChat, "") } }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { }
             }
         }
     }
