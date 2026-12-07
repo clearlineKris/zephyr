@@ -145,7 +145,7 @@ internal fun StarsteelShell(
                                         onSettings = { go(Destination.Chats); onAppSettings() }, onAgents = { go(Destination.Agents) })
                                     destination == Destination.Launch -> HousePage {
                                         Text("Today", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                                        WeekCalendar(selectedDay, entries, navigation::selectDay)
+                                        MonthCalendar(selectedDay, entries, today, navigation::selectDay)
                                         QuickEntry(store, selectedDay)
                                         HouseHeading("Agenda", LocalDate.parse(selectedDay).format(DateTimeFormatter.ofPattern("EEEE, MMMM d")))
                                         RecordRows(entries.filter { it.day == selectedDay }, navigation::openRecord)
@@ -267,49 +267,6 @@ internal fun RealmBadge(code: String, size: androidx.compose.ui.unit.Dp = 24.dp)
     Box(Modifier.size(size).clip(RoundedCornerShape(size * .19f)).background(tile.tile).border(1.dp, tile.line, RoundedCornerShape(size * .19f)).semantics { contentDescription = "House $code" }, contentAlignment = Alignment.Center) {
         Text(code, color = tile.strong,
             fontSize = if (size < 30.dp) 7.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
-@Composable
-private fun WeekCalendar(selected: String, entries: List<HouseEntry>, select: (String) -> Unit) {
-    val day = LocalDate.parse(selected)
-    val monday = day.minusDays((day.dayOfWeek.value - 1).toLong())
-    Card(shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, UmbralPalette.border), colors = CardDefaults.cardColors(containerColor = HousePanel)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(day.format(DateTimeFormatter.ofPattern("MMMM yyyy")), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = { select(day.minusWeeks(1).toString()) }) { Text("‹", fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "Previous week" }) }
-                TextButton(onClick = { select(day.plusWeeks(1).toString()) }) { Text("›", fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "Next week" }) }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Column(Modifier.width(43.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StarsteelTile(size = 25.dp)
-                    Text("Xanadu", color = HouseMuted, fontSize = 9.sp)
-                    Text("House", color = HouseMuted, fontSize = 9.sp)
-                }
-                repeat(7) { offset ->
-                    val date = monday.plusDays(offset.toLong())
-                    val records = entries.filter { it.day == date.toString() }
-                    val categories = Xanadu.entries.filter { c -> records.any { it.category == c.name } }
-                    val owners = HouseRegistry.realms.filter { it.code == it.owner && records.any { e -> e.realm == it.code } }
-                    val label = "${date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))}; Xanadu ${categories.joinToString { it.label }.ifEmpty { "unclassified" }}; House ${owners.joinToString { it.code }.ifEmpty { "unassigned" }}; ${records.size} records"
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (date == day) UmbralPalette.darkMauve else Color.Transparent)
-                        .clickable { select(date.toString()) }.semantics(mergeDescendants = true) { contentDescription = label }.padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(date.format(DateTimeFormatter.ofPattern("EEE")), fontSize = 8.sp)
-                        Text(date.dayOfMonth.toString(), fontSize = 12.sp)
-                        Row(Modifier.height(12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            categories.take(2).forEach { c -> Box(Modifier.size(5.dp).clip(CircleShape).background(c.color)) }
-                            if (categories.size > 2) Text("+${categories.size - 2}", fontSize = 7.sp)
-                        }
-                        Column(Modifier.heightIn(min = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            owners.take(1).forEach { RealmBadge(it.code, size = 21.dp) }
-                            if (owners.size > 1) Text("+${owners.size - 1}", fontSize = 8.sp)
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
