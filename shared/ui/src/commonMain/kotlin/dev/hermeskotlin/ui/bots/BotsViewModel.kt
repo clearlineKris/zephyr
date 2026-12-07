@@ -437,8 +437,12 @@ class BotsViewModel(
         _modelPicker.update { it.copy(loading = true, error = null, saveError = null) }
         viewModelScope.launch {
             try {
+                val owner = gateway.value
+                val cached = owner?.let { models.saved(it, bot.name) }
+                if (modelsOf == bot.name && cached != null) _modelPicker.update { it.copy(catalog = cached.catalog, savedAt = cached.savedAt, stale = true) }
                 val catalog = models.options(profile = bot.name)
-                if (modelsOf == bot.name) _modelPicker.update { it.copy(catalog = catalog, loading = false) }
+                val saved = owner?.let { models.saved(it, bot.name) }
+                if (modelsOf == bot.name) _modelPicker.update { it.copy(catalog = catalog, loading = false, savedAt = saved?.savedAt, stale = false, discoveryUnsupported = false) }
                 // Prices the gateway left out follow a few seconds later; the list works without them.
                 val prices = try {
                     models.missingPrices(catalog, profile = bot.name)
@@ -451,7 +455,7 @@ class BotsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (modelsOf == bot.name) _modelPicker.update { it.copy(loading = false, error = e.message ?: getString(Res.string.bots_models_load_failed)) }
+                if (modelsOf == bot.name) _modelPicker.update { it.copy(loading = false, error = e.message ?: getString(Res.string.bots_models_load_failed), stale = it.catalog != null, discoveryUnsupported = (e as? RpcException)?.code == -32601) }
             }
         }
     }

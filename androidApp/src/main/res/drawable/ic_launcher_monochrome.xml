@@ -1,11 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Umbral monochrome mark for themed Android icons -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,76V46A20,20 0 0,1 74,46V76H63V46A9,9 0 0,0 45,46V76ZM42,66h24v6h-24z" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M75.2,66.2A24.5,24.5 0,1 1,72.2,37.6" />
+    <path android:fillColor="#FFFFFF" android:pathData="M75.8,46.5a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0" />
 </vector>

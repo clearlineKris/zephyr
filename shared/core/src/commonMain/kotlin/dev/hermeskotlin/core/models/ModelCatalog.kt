@@ -12,6 +12,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import dev.hermeskotlin.core.storage.KeyValueStore
+import dev.hermeskotlin.core.gateway.GatewayUrl
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,6 +25,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /** One pickable model of a [ModelProvider], with what the gateway knows it can do. */
+@Serializable
 data class ModelOption(
     val id: String,
     val provider: String,
@@ -33,6 +39,7 @@ data class ModelOption(
     val price: String? = null,
 )
 
+@Serializable
 data class ModelProvider(
     val slug: String,
     val name: String,
@@ -43,10 +50,12 @@ data class ModelProvider(
 )
 
 /** `model.options`: the configured providers and what the session (or the profile default) runs now. */
+@Serializable
 data class ModelCatalog(
     val providers: List<ModelProvider>,
     val currentModel: String? = null,
     val currentProvider: String? = null,
+    val unavailable: List<ModelOption> = emptyList(),
 ) {
     fun find(provider: String?, model: String?): ModelOption? {
         if (model.isNullOrBlank()) return null
@@ -103,6 +112,10 @@ data class ModelCatalog(
                 providers = providers,
                 currentModel = result.string("model")?.takeIf { it.isNotBlank() },
                 currentProvider = result.string("provider")?.takeIf { it.isNotBlank() },
+                unavailable = result?.get("providers").asObjectList().flatMap { row ->
+                    val provider = row.string("slug") ?: return@flatMap emptyList()
+                    row.strings("unavailable_models").distinct().map { ModelOption(it, provider) }
+                },
             )
         }
     }
@@ -143,7 +156,22 @@ enum class ReasoningEffort(val wire: String, val label: String) {
  * web picker's refresh button sends), at most once per connection and profile, and later catalogs get those
  * prices too.
  */
-class ModelsApi(private val connection: GatewayConnection) {
+@Serializable
+data class CachedModelCatalog(val catalog: ModelCatalog, val savedAt: Long)
+
+class ModelCatalogCache(private val store: KeyValueStore, private val now: () -> Long) {
+    private val json = Json { ignoreUnknownKeys = true }
+    private fun key(gateway: GatewayUrl, profile: String?) = "model-catalog/v1/${gateway.value}|${profile.orEmpty()}"
+    suspend fun saved(gateway: GatewayUrl, profile: String?): CachedModelCatalog? =
+        runCatching { store.get(key(gateway, profile))?.let { json.decodeFromString<CachedModelCatalog>(it) } }.getOrNull()
+    suspend fun save(gateway: GatewayUrl, profile: String?, catalog: ModelCatalog) {
+        store.put(key(gateway, profile), json.encodeToString(CachedModelCatalog(catalog, now())))
+    }
+}
+
+class ModelsApi(private val connection: GatewayConnection, private val cache: ModelCatalogCache? = null) {
+    suspend fun saved(gateway: GatewayUrl, profile: String?) = cache?.saved(gateway, profile)
+
 
     /** Guards the fields below; never held over a request. */
     private val lock = Mutex()
@@ -159,7 +187,12 @@ class ModelsApi(private val connection: GatewayConnection) {
         val client = client()
         val catalog = request(client, runtimeSessionId, profile, refresh = false)
         val known = lock.withLock { if (pricedOver === client) prices[profile] else null }
-        return known?.let(catalog::withPrices) ?: catalog
+        val result = known?.let(catalog::withPrices) ?: catalog
+        (connection.state.value as? ConnectionState.Connected)?.takeIf { it.client === client }?.let {
+            // A cache write must not turn a successful gateway response into a failed picker.
+            try { cache?.save(it.gateway, profile, result) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+        return result
     }
 
     /**

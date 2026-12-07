@@ -30,6 +30,8 @@ import dev.hermeskotlin.core.connection.GatewayConnection
 import dev.hermeskotlin.core.diagnostics.DiagnosticsLog
 import dev.hermeskotlin.core.gateway.AccessTokens
 import dev.hermeskotlin.core.gateway.ConnectionCheck
+import dev.hermeskotlin.core.gateway.AgentAdapter
+import dev.hermeskotlin.core.gateway.HermesAgentAdapter
 import dev.hermeskotlin.core.gateway.GatewayProbe
 import dev.hermeskotlin.core.gateway.ClientCertAliases
 import dev.hermeskotlin.core.gateway.GatewayRepository
@@ -98,6 +100,7 @@ val coreModule = module {
     // The Android app holds itself up while the browser is in front; nothing needs to on the desktop.
     single { BrowserSignIn(get(), get(), getOrNull() ?: SignInKeepAlive.None) }
     single { GatewayRepository(get()) }
+    single<AgentAdapter> { HermesAgentAdapter(get(), get(), get()) }
     single { SessionsApi(get()) }
     single { CronApi(get()) }
     single { CapabilitiesApi(get()) }
@@ -123,14 +126,15 @@ val coreModule = module {
         )
     }
     single { ToolRiskStore(get()) }
-    single { OfflineCache(get<OfflineDatabase>().dao(), get()) { getTimeMillis() } }
+    single { OfflineCache(get<OfflineDatabase>().dao(), get(), preserveAll = true) { getTimeMillis() } }
     single { ActiveSessions(get(), get(), profiles = get()) }
     single { ChatHost(get(), get(), get(), get(), get(), get(), active = get(), diagnostics = get()) }
     single(createdAtStart = true) { AttentionTracker(get(), get(), get(), get()) }
     single(createdAtStart = true) { SessionWatcher(get(), get(), get(), get(), get()) }
     single { SeenStore(get()) { getTimeMillis() / 1000.0 } }
     single { ChatLinks() }
-    single { ModelsApi(get()) }
+    single { dev.hermeskotlin.core.models.ModelCatalogCache(get()) { getTimeMillis() } }
+    single { ModelsApi(get(), get()) }
     single { SlashApi(get()) }
     single { PetApi(get()) }
     single { BotsApi(get()) }

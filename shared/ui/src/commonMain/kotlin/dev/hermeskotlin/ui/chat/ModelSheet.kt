@@ -331,6 +331,19 @@ internal fun ModelSheet(
         }
 
         val catalog = picker.catalog
+        if (picker.savedAt != null || picker.stale) {
+            val age = picker.savedAt?.let { "Updated ${kotlin.time.Instant.fromEpochMilliseconds(it)}" }.orEmpty()
+            Text(if (picker.stale) "Stale catalog · refresh failed or is pending. $age" else age,
+                style = Theme[typography][bodySmall], color = Theme[colors][textSecondary], modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+        }
+        if (picker.discoveryUnsupported) {
+            Text("This gateway does not list models. Enter its configured model and provider.", style = Theme[typography][bodySmall], color = Theme[colors][textSecondary], modifier = Modifier.padding(20.dp))
+            val manualModel = rememberTextFieldState(state.model.orEmpty())
+            val manualProvider = rememberTextFieldState(state.provider.orEmpty())
+            TextField(state = manualModel, placeholder = "Configured model ID", modifier = Modifier.padding(horizontal = 20.dp))
+            TextField(state = manualProvider, placeholder = "Provider ID", modifier = Modifier.padding(horizontal = 20.dp))
+            Button("Use configured model", onClick = { if (manualModel.text.isNotBlank() && manualProvider.text.isNotBlank()) onSelectModel(ModelOption(manualModel.text.toString().trim(), manualProvider.text.toString().trim())) }, variant = ButtonVariant.Secondary)
+        }
         when {
             catalog == null && picker.loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { Spinner() }
             catalog == null -> Column(
@@ -462,6 +475,18 @@ private fun ColumnScope.ModelList(
                             if (chosen == null) onChoose(scope)
                             onSettings { it.copy(starredModels = it.starredModels.toggleStar(row, pick)) }
                         },
+                    )
+                }
+            }
+            if (needle.isEmpty() && catalog.unavailable.isNotEmpty()) {
+                // Retired models stay visible (Guide 08) but cannot be picked; sending needs a replacement.
+                item(key = "retired-h") { SectionLabel("Retired") }
+                items(catalog.unavailable, key = { "retired-${it.provider}/${it.id}" }) { option ->
+                    Text(
+                        "${option.id} · ${displayProviderName(option.provider)} — retired. Choose a replacement to send.",
+                        style = Theme[typography][bodySmall],
+                        color = Theme[colors][textTertiary],
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
                     )
                 }
             }

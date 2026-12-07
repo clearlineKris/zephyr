@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,6 +80,10 @@ import dev.hermeskotlin.core.bots.Bot
 import dev.hermeskotlin.core.bots.BotDetails
 import dev.hermeskotlin.core.bots.BotDraft
 import dev.hermeskotlin.core.bots.BotMeta
+import dev.hermeskotlin.core.bots.facetKey
+import dev.hermeskotlin.core.bots.suggestedFacetColor
+import dev.hermeskotlin.core.bots.FacetCut
+import dev.hermeskotlin.core.bots.facetIdentity
 import dev.hermeskotlin.core.bots.BotShape
 import dev.hermeskotlin.core.bots.botIdentity
 import dev.hermeskotlin.core.bots.botLook
@@ -156,9 +161,13 @@ fun BotEditor(
     val soul = rememberTextFieldState()
     var details by remember { mutableStateOf<BotDetails?>(null) }
     // The look the bot has now, so picking what it already wears changes nothing.
+    val savedIdentities = LocalFacetPreferences.current?.identities?.collectAsState()?.value
+    val savedIdentity = bot?.let { savedIdentities?.get(facetKey(LocalFacetGateway.current, it.name)) }
     val current = remember(bot) { bot?.let(::botLook) }
     var shape by remember { mutableStateOf(current?.shape) }
-    var color by remember { mutableStateOf(current?.color) }
+    var facet by remember { mutableStateOf(savedIdentity?.cut ?: bot?.facetIdentity()?.cut ?: FacetCut.Hex) }
+    var color by remember { mutableStateOf(savedIdentity?.color ?: current?.color ?: 0x8B5CF6) }
+    var colorTouched by remember { mutableStateOf(false) }
     // A picture picked here, or taken away, kept apart from the shape until Save.
     var photo by remember { mutableStateOf<PhotoEdit>(PhotoEdit.Unchanged) }
     var photoProblem by remember { mutableStateOf<String?>(null) }
@@ -173,6 +182,8 @@ fun BotEditor(
     )
     var typedName by remember { mutableStateOf("") }
     LaunchedEffect(name) { snapshotFlow { name.text.toString() }.collect { typedName = it } }
+    // Guide 06: suggest a favorite color as the name is typed; an explicit pick always wins.
+    LaunchedEffect(typedName) { if (bot == null && !colorTouched) color = suggestedFacetColor(typedName) }
     LaunchedEffect(bot) {
         if (bot == null) return@LaunchedEffect
         loadDetails()?.let { loaded ->
@@ -184,13 +195,14 @@ fun BotEditor(
     val (slug, autoTitle) = remember(typedName) { botIdentity(typedName, "") }
     val profile = bot?.name ?: slug
     val problem = if (bot == null && typedName.isNotBlank()) BotDraft(slug).problem(taken) else null
-    val preview = remember(profile, shape, color) {
+    val preview = remember(profile, shape, color, facet) {
         Bot(
             name = profile.ifEmpty { "agent" },
             uiMeta = JsonObject(
                 mapOf(
                     BotMeta.KEY to JsonObject(
                         buildMap {
+                            put("umbralFacet", JsonPrimitive(facet.name.lowercase()))
                             shape?.let { put("shape", JsonPrimitive(it.name.lowercase())) }
                             color?.let { put("color", JsonPrimitive(cssHex(it))) }
                             put("custom", JsonPrimitive(shape != null || color != null))
@@ -215,9 +227,9 @@ fun BotEditor(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BotAvatar(preview, picture = shownPicture, size = 72.dp)
+                    FacetToken(facet, Color(0xFF000000 or color.toLong()), preview.label, size = 72.dp)
                     // A picture is saved with the bot, so a new one gets it once it's made.
-                    if (bot != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (bot != null && isDesktop) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             stringResource(if (shownPicture == null) Res.string.bots_photo_choose else Res.string.bots_photo_change),
                             onClick = pickPhoto,
@@ -240,23 +252,24 @@ fun BotEditor(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionLabel(stringResource(Res.string.bots_face))
                     ChoiceRow {
-                        BotShape.entries.forEach { option ->
+                        FacetCut.entries.forEach { option ->
                             val look = Bot(name = profile.ifEmpty { "agent" }, uiMeta = JsonObject(mapOf(BotMeta.KEY to JsonObject(mapOf(
-                                "shape" to JsonPrimitive(option.name.lowercase()),
+                                "umbralFacet" to JsonPrimitive(option.name.lowercase()),
                                 "custom" to JsonPrimitive(true),
                             ) + (color?.let { mapOf("color" to JsonPrimitive(cssHex(it))) } ?: emptyMap())))))
-                            Choice(selected = shownPicture == null && option == (shape ?: botLook(preview).shape), label = shapeName(option), onClick = {
-                                shape = option
+                            Choice(selected = shownPicture == null && option == facet, label = option.name, onClick = {
+                                facet = option
+                                shape = BotShape.Hexagon
                                 if (shownPicture != null) photo = if (picture == null) PhotoEdit.Unchanged else PhotoEdit.Removed
                             }) {
-                                BotAvatar(look, picture = null, size = 32.dp)
+                                FacetToken(option, Color(0xFF000000 or color.toLong()), option.name, size = 32.dp)
                             }
                         }
                     }
                     ChoiceRow {
                         BOT_SWATCHES.forEach { swatch ->
                             Choice(selected = shownPicture == null && color == swatch, label = cssHex(swatch), onClick = {
-                                color = swatch
+                                color = swatch; colorTouched = true
                                 if (shownPicture != null) photo = if (picture == null) PhotoEdit.Unchanged else PhotoEdit.Removed
                             }) {
                                 Box(Modifier.size(28.dp).background(Color(0xFF000000 or swatch.toLong()), CircleShape))
@@ -351,6 +364,7 @@ fun BotEditor(
                                     shape = shape,
                                     color = color?.let(::cssHex),
                                     soul = soul.text.toString().trim(),
+                                    facetCut = facet,
                                 ),
                             )
                         },
@@ -365,12 +379,13 @@ fun BotEditor(
                             val look = buildMap<String, JsonElement?> {
                                 val newTitle = title.text.toString().trim()
                                 if (newTitle != meta.title.orEmpty()) put("title", JsonPrimitive(newTitle))
+                                if (facet != bot.facetIdentity().cut) put("umbralFacet", JsonPrimitive(facet.name.lowercase()))
                                 if (shape != current?.shape) shape?.let { put("shape", JsonPrimitive(it.name.lowercase())) }
                                 if (color != current?.color) color?.let { put("color", JsonPrimitive(cssHex(it))) }
                                 // Desktop reads imageKind to know whether to draw the picture or the shape.
                                 val kind = when {
                                     photo is PhotoEdit.Picked -> "photo"
-                                    photo == PhotoEdit.Removed || shape != current?.shape || color != current?.color -> "shape"
+                                    photo == PhotoEdit.Removed || shape != current?.shape || color != current?.color || facet != bot.facetIdentity().cut -> "shape"
                                     else -> null
                                 }
                                 kind?.let {

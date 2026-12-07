@@ -48,6 +48,9 @@ enum class DraftStart {
 
     /** The keyboard, in the composer: the chat opened for the user to type, such as a question about a report. */
     Typing,
+
+    /** Open a new chat's model/provider chooser before the user writes its message. */
+    PickModel,
 }
 
 /**
