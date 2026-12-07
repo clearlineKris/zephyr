@@ -25,11 +25,19 @@ def nodes():
 
 
 def find(label=None, editable=False):
-    for node in nodes():
-        if editable and node.get("class") == "android.widget.EditText":
-            return node
-        if label and label in (node.get("text"), node.get("content-desc")):
-            return node
+    # Exact text/content-desc first: a bare "House" must hit the tab, not the
+    # "Launch · Starsteel House" header subtitle above it.
+    ns = nodes()
+    if editable:
+        return next((n for n in ns if n.get("class") == "android.widget.EditText"), None)
+    if label:
+        for node in ns:
+            if node.get("text") == label or node.get("content-desc") == label:
+                return node
+        for node in ns:
+            if label in (node.get("text") or "") or label in (node.get("content-desc") or ""):
+                return node
+    return None
 
 
 def dismiss_system_dialogs():
