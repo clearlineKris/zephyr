@@ -32,9 +32,23 @@ def find(label=None, editable=False):
             return node
 
 
+def dismiss_system_dialogs():
+    # A cold emulator can put a system "isn't responding" dialog over the app; dumps then
+    # show only the dialog and every wait times out. Tap Wait (keeps the launcher) and move on.
+    for node in nodes():
+        if "isn't responding" in (node.get("text") or ""):
+            wait_node = find("Wait")
+            if wait_node is not None:
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", wait_node.get("bounds")))
+                adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+            return True
+    return False
+
+
 def wait(label):
-    deadline = time.monotonic() + 45
+    deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
+        dismiss_system_dialogs()
         if find(label) is not None:
             checks.append(label)
             print("PASS:", label, flush=True)
@@ -70,8 +84,9 @@ def launch():
 
 
 def wait_text(needle):
-    deadline = time.monotonic() + 45
+    deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
+        dismiss_system_dialogs()
         if any(needle in (n.get("text") or "") for n in nodes()):
             return
         time.sleep(1)
